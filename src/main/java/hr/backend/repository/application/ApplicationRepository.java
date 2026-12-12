@@ -5,7 +5,9 @@ import hr.backend.domain.Application;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ApplicationRepository {
 
@@ -34,6 +36,34 @@ public class ApplicationRepository {
             }
         } catch (SQLException e) {
             throw new RuntimeException("Ошибка получения кандидатур по вакансии", e);
+        }
+        return list;
+    }
+
+    public List<Map<String, Object>> findDetailedByVacancyId(Long vacancyId) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT a.*, c.name AS candidate_name, c.specialization AS candidate_specialization, " +
+                "c.experience_years AS candidate_experience, c.salary_expectation AS candidate_salary " +
+                "FROM applications a JOIN candidates c ON a.candidate_id = c.candidate_id " +
+                "WHERE a.vacancy_id = ? ORDER BY a.application_id";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, vacancyId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("applicationId", rs.getLong("application_id"));
+                    item.put("status", rs.getString("status"));
+                    item.put("candidateId", rs.getLong("candidate_id"));
+                    item.put("candidateName", rs.getString("candidate_name"));
+                    item.put("candidateSpecialization", rs.getString("candidate_specialization"));
+                    item.put("candidateExperience", rs.getInt("candidate_experience"));
+                    item.put("candidateSalary", rs.getBigDecimal("candidate_salary"));
+                    list.add(item);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Ошибка получения деталей кандидатур", e);
         }
         return list;
     }
