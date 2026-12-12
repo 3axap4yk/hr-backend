@@ -9,13 +9,17 @@ public class VacancyService {
     private final VacancyRepository repository = new VacancyRepository();
 
     public List<Vacancy> getAllVacancies() {
-        // TODO (B): Добавить проверки прав (role = recruiter or company)
+        // TODO (B): Проверка ролей (company видит только свои)
         return repository.findAll();
     }
 
     public void createVacancy(Vacancy vacancy) {
-        // TODO (B): Валидация полей, проверка прав, установка статуса "open"
-        // repository.save(vacancy);
-        throw new UnsupportedOperationException("Бизнес-логика создания еще не реализована");
+        // TODO (B): Валидация, проверка что role=company
+        repository.save(vacancy);
+    }
+
+    public void closeVacancy(Long vacancyId) {
+        // TODO (B): Проверить, что есть started-кандидатура (repository.hasStartedApplication), иначе 409
+        repository.updateStatus(vacancyId, "closed");
     }
 }
