@@ -1,0 +1,28 @@
+package hr.backend.domain;
+
+import hr.backend.domain.exception.BadRequestException;
+
+public enum Role {
+    RECRUITER("recruiter"),
+    COMPANY("company");
+
+    private final String value;
+
+    Role(String value) {
+        this.value = value;
+    }
+
+    public String value() {
+        return value;
+    }
+
+    public static Role fromHeader(String raw) {
+        String v = raw.trim().toLowerCase();
+        for (Role role : values()) {
+            if (role.value.equals(v)) {
+                return role;
+            }
+        }
+        throw new BadRequestException("Неизвестная роль: " + raw + " (допустимо recruiter или company)");
+    }
+}
