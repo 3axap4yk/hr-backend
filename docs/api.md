@@ -1,0 +1,176 @@
+# API сервиса hr-backend
+
+Базовый адрес локально: `http://localhost:8080`. Формат тел запросов и ответов: JSON (`Content-Type: application/json`, кодировка UTF-8).
+
+## Роли и заголовки
+
+Аутентификации нет, роль имитируется заголовками. Только для локального прототипа.
+
+| Заголовок | Значения | Когда обязателен |
+|---|---|---|
+| `X-Role` | `recruiter` или `company` | всегда (кроме `/health`) |
+| `X-Company-Id` | существующий id компании, например `C1` | всегда для роли `company` |
+
+Если `X-Role` отсутствует или некорректен, то 400. Если компания с таким id не существует, то 404.
+
+## Единый формат ошибок
+
+```json
+{ "error": "Понятное описание причины" }
+```
+
+| Код | Когда |
+|---|---|
+| 400 | некорректные или недостающие данные, пустая причина отказа, неверный заголовок роли |
+| 403 | действие недоступно роли или данные чужой компании |
+| 404 | объект не найден |
+| 409 | недопустимый переход статуса, повторное предложение той же пары, закрытая вакансия, закрытие без вышедшего кандидата |
+
+Ошибочный запрос не изменяет данные.
+
+## Статусы
+
+Вакансия: `open`, `closed`.
+Кандидатура: `proposed`, `accepted`, `rejected`, `offer_confirmed`, `started`.
+
+Разрешённые переходы кандидатуры:
+
+| Операция | Из | В | Кто |
+|---|---|---|---|
+| предложить | нет | `proposed` | recruiter (вакансия `open`) |
+| принять | `proposed` | `accepted` | company-владелец |
+| отклонить | `proposed` | `rejected` (причина обязательна) | company-владелец |
+| подтвердить офер | `accepted` | `offer_confirmed` (создаётся чек-лист) | company-владелец |
+| выход на работу | `offer_confirmed` | `started` | recruiter |
+
+`rejected` и `started` конечные. После закрытия вакансии новые предложения и переходы запрещены (409), чек-лист остаётся доступным.
+
+## Эндпоинты
+
+### Health
+`GET /health` отвечает 200 `{"status":"ok"}`. Заголовки не нужны.
+
+### 1. Создать вакансию
+`POST /api/vacancies`. Роль: company.
+
+```json
+{ "title": "Java-разработчик", "specialization": "Java", "minExperienceYears": 3, "salaryBudgetMax": 200000 }
+```
+Ответ 201:
+```json
+{ "vacancyId": 3, "companyId": "C1", "title": "Java-разработчик", "specialization": "Java",
+  "minExperienceYears": 3, "salaryBudgetMax": 200000, "status": "open" }
+```
+Проверки: title и specialization не пусты; minExperienceYears целое >= 0; salaryBudgetMax > 0. Иначе 400. Роль recruiter получает 403.
+
+### 2. Список вакансий и карточка
+`GET /api/vacancies`. Роли: recruiter (все вакансии), company (только свои). Ответ 200: массив вакансий.
+
+`GET /api/vacancies/{id}`. Ответ 200: вакансия и предложенные кандидатуры.
+```json
+{ "vacancyId": 1, "companyId": "C1", "title": "Java-разработчик", "specialization": "Java",
+  "minExperienceYears": 3, "salaryBudgetMax": 200000, "status": "open",
+  "applications": [
+    { "applicationId": 1, "status": "proposed",
+      "candidate": { "candidateId": 1, "name": "Иван", "specialization": "Java",
+                     "experienceYears": 4, "salaryExpectation": 180000 } } ] }
+```
+Чужая вакансия для company: 403.
+
+### 3. Создать кандидата
+`POST /api/candidates`. Роль: recruiter.
+```json
+{ "name": "Иван", "specialization": "Java", "experienceYears": 4, "salaryExpectation": 180000 }
+```
+Ответ 201: карточка кандидата с `candidateId`. Проверки: name и specialization не пусты; experienceYears целое >= 0; salaryExpectation > 0.
+
+### 4. Карточка кандидата
+`GET /api/candidates/{id}`. recruiter видит любого; company только кандидата, предложенного на одну из её вакансий, иначе 403. Ответ 200: карточка.
+
+### 5. Подбор кандидатов
+`GET /api/vacancies/{id}/matches`. Роль: recruiter. Вакансия должна быть `open` (иначе 409). Сортировка: балл по убыванию, затем `candidateId` по возрастанию.
+```json
+{ "vacancyId": 1,
+  "matches": [
+    { "candidateId": 1, "name": "Иван", "totalScore": 3,
+      "criteria": {
+        "specialization": { "score": 1, "explanation": "Специализация совпадает: Java и Java" },
+        "experience":     { "score": 1, "explanation": "Опыт 4 лет не меньше требуемых 3" },
+        "salary":         { "score": 1, "explanation": "Ожидания 180000 не превышают бюджет 200000" } } },
+    { "candidateId": 3, "name": "Олег", "totalScore": 0,
+      "criteria": {
+        "specialization": { "score": 0, "explanation": "Специализации различаются: QA и Java" },
+        "experience":     { "score": 0, "explanation": "Опыта 1 год меньше требуемых 3" },
+        "salary":         { "score": 0, "explanation": "Ожидания 230000 превышают бюджет 200000" } } } ] }
+```
+Специализации сравниваются без учёта регистра и пробелов по краям.
+
+### 6. Предложить кандидата
+`POST /api/vacancies/{id}/applications`. Роль: recruiter.
+```json
+{ "candidateId": 1 }
+```
+Ответ 201:
+```json
+{ "applicationId": 1, "vacancyId": 1, "candidateId": 1, "status": "proposed" }
+```
+Ошибки: 404 (нет вакансии или кандидата), 409 (вакансия закрыта или пара уже предлагалась).
+
+### 7. Принять или отклонить
+`POST /api/applications/{id}/accept`. Роль: company-владелец. Ответ 200 `{ "applicationId": 1, "status": "accepted" }`.
+
+`POST /api/applications/{id}/reject`. Роль: company-владелец.
+```json
+{ "reason": "Не подходит по опыту" }
+```
+Ответ 200 `{ "applicationId": 1, "status": "rejected" }`. Пустая причина: 400. Статус не `proposed`: 409.
+
+### 8. Подтвердить офер
+`POST /api/applications/{id}/confirm-offer`. Роль: company-владелец. Допустимо только из `accepted`. Статус, история и четыре пункта чек-листа сохраняются одной транзакцией. Повторный вызов даёт 409 и ничего не меняет.
+Ответ 200 `{ "applicationId": 1, "status": "offer_confirmed" }`.
+
+### 9. Чек-лист релокации
+`GET /api/applications/{id}/checklist`. Роль: recruiter.
+```json
+[ { "itemId": 1, "itemName": "разрешение на работу", "completed": false },
+  { "itemId": 2, "itemName": "виза", "completed": false },
+  { "itemId": 3, "itemName": "жильё", "completed": false },
+  { "itemId": 4, "itemName": "первичное обустройство", "completed": false } ]
+```
+`POST /api/applications/{id}/checklist/{itemId}/complete`. Роль: recruiter. Ответ 200 с пунктом, `completed: true`. Повтор не создаёт запись и тоже отвечает 200. Работает и после выхода на работу и закрытия вакансии. Если чек-листа ещё нет: 409.
+
+### 10. Выход на работу
+`POST /api/applications/{id}/start`. Роль: recruiter. Допустимо только из `offer_confirmed`, иначе 409. Ответ 200 `{ "applicationId": 1, "status": "started" }`.
+
+### 11. Закрыть вакансию
+`POST /api/vacancies/{id}/close`. Роль: recruiter. Нужна хотя бы одна кандидатура `started`, иначе 409. Уже закрытая вакансия: 409. Ответ 200 `{ "vacancyId": 1, "status": "closed" }`.
+
+### 12. История
+`GET /api/applications/{id}/history`. recruiter видит любую; company только по своим вакансиям (иначе 403).
+```json
+[ { "fromStatus": null, "toStatus": "proposed", "changedByRole": "recruiter",
+    "reason": null, "changedAt": "2026-12-14T10:15:00Z" },
+  { "fromStatus": "proposed", "toStatus": "rejected", "changedByRole": "company",
+    "reason": "Не подходит по опыту", "changedAt": "2026-12-14T10:20:00Z" } ]
+```
+
+### 13. Сводная аналитика
+`GET /api/analytics/summary`. recruiter получает данные по всем вакансиям, company только по своим. Считаются текущие статусы без учёта истории.
+```json
+{ "vacancies": { "open": 2, "closed": 0 },
+  "applications": { "proposed": 1, "accepted": 0, "rejected": 1, "offer_confirmed": 0, "started": 0 } }
+```
+Статусы без записей возвращаются с нулём.
+
+### Дополнительно (после обязательной части)
+- `GET /api/vacancies/{id}/applications.csv`: выгрузка кандидатур и статусов в CSV.
+- `GET /api/analytics/proposals-by-vacancy`: количество предложений по каждой вакансии.
+
+## Тестовые данные (после запуска БД)
+
+| Что | id | Значения |
+|---|---|---|
+| Компании | `C1`, `C2` | «Альфа», «Бета» |
+| Вакансия | 1 | C1, Java, опыт от 3, бюджет 200000 |
+| Вакансия | 2 | C2, QA, опыт от 2, бюджет 150000 |
+| Кандидаты | 1, 2, 3 | Иван (Java, 4, 180000), Анна (Java, 1, 190000), Олег (QA, 1, 230000) |
