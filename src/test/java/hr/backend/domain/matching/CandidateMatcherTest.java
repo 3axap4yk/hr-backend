@@ -41,4 +41,21 @@ class CandidateMatcherTest {
         assertThrows(ConflictException.class, () -> CandidateMatcher.match(v,List.of()));
     }
     @Test void emptyCandidates() { assertTrue(CandidateMatcher.match(vacancy("Java",0,"1"),List.of()).isEmpty()); }
+    @Test void resultMatchesApiJsonContract() throws Exception {
+        var result = CandidateMatcher.match(vacancy("Java",3,"200000"),
+                List.of(candidate(1,"Java",4,"180000"))).get(0);
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json = mapper.readTree(mapper.writeValueAsBytes(result));
+        assertEquals(4,json.size());
+        assertEquals(1,json.get("candidateId").asLong());
+        assertEquals("Candidate",json.get("name").asText());
+        assertEquals(3,json.get("totalScore").asInt());
+        assertEquals(3,json.get("criteria").size());
+        for (String criterion : List.of("specialization","experience","salary")) {
+            var detail = json.get("criteria").get(criterion);
+            assertEquals(2,detail.size());
+            assertEquals(1,detail.get("score").asInt());
+            assertFalse(detail.get("explanation").asText().isBlank());
+        }
+    }
 }

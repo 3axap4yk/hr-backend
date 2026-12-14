@@ -3,7 +3,7 @@ package hr.backend.domain.matching;
 import hr.backend.domain.Candidate;
 import hr.backend.domain.Vacancy;
 import hr.backend.domain.VacancyStatus;
-import hr.backend.domain.exception.BadRequestException;
+import hr.backend.domain.validation.DomainValidator;
 import hr.backend.domain.exception.ConflictException;
 
 import java.util.ArrayList;
@@ -18,17 +18,15 @@ public final class CandidateMatcher {
     private CandidateMatcher() {}
 
     public static List<MatchResult> match(Vacancy vacancy, List<Candidate> candidates) {
-        if (vacancy == null || candidates == null) {
-            throw new BadRequestException("Вакансия и список кандидатов обязательны");
-        }
-        if (!VacancyStatus.open.name().equals(vacancy.status)) {
+        DomainValidator.vacancy(vacancy);
+        DomainValidator.required(candidates, "Список кандидатов");
+        if (DomainValidator.vacancyStatus(vacancy.status) != VacancyStatus.open) {
             throw new ConflictException("Подбор доступен только для открытой вакансии");
         }
         List<MatchResult> results = new ArrayList<>();
         for (Candidate candidate : candidates) {
-            if (candidate == null || candidate.candidateId == null) {
-                throw new BadRequestException("Кандидат и его идентификатор обязательны");
-            }
+            DomainValidator.candidate(candidate);
+            DomainValidator.required(candidate.candidateId, "Идентификатор кандидата");
             boolean specialization = candidate.specialization.strip()
                     .equalsIgnoreCase(vacancy.specialization.strip());
             boolean experience = candidate.experienceYears >= vacancy.minExperienceYears;
