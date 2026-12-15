@@ -15,14 +15,12 @@ class VacanciesListIT extends BaseIT {
     }
 
     @Test
-    @Disabled("Ждём проверку X-Role в VacancyController (сейчас контроллер не проверяет роль)")
     void missingRoleReturns400() throws Exception {
         var response = get("/api/vacancies", null, null);
         assertEquals(400, response.statusCode());
     }
 
     @Test
-    @Disabled("Ждём проверку X-Company-Id в VacancyController")
     void unknownCompanyReturns404() throws Exception {
         var response = get("/api/vacancies", "company", "C999");
         assertEquals(404, response.statusCode());
