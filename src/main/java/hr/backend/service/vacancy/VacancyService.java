@@ -3,48 +3,122 @@ package hr.backend.service.vacancy;
 import hr.backend.domain.Actor;
 import hr.backend.domain.Role;
 import hr.backend.domain.Vacancy;
-import hr.backend.domain.VacancyStatus;
-import hr.backend.domain.exception.ConflictException;
+import hr.backend.domain.exception.BadRequestException;
+import hr.backend.domain.exception.ForbiddenException;
 import hr.backend.domain.exception.NotFoundException;
 import hr.backend.domain.transition.TransitionRules;
-import hr.backend.domain.validation.DomainValidator;
+import hr.backend.repository.application.ApplicationRepository;
 import hr.backend.repository.vacancy.VacancyRepository;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class VacancyService {
-    private final VacancyRepository repository = new VacancyRepository();
 
-    /** Recruiter видит все вакансии, company — только свои. */
-    public List<Vacancy> getAllVacancies(Actor actor) {
-        DomainValidator.required(actor, "Участник действия");
-        List<Vacancy> all = repository.findAll();
+    private final VacancyRepository vacancyRepository = new VacancyRepository();
+    private final ApplicationRepository applicationRepository = new ApplicationRepository();
+
+    /** Создаёт вакансию от имени компании. Статус open и companyId ставит сервис, не клиент. */
+    public Vacancy createVacancy(Actor actor, Vacancy input) {
+        actor.requireRole(Role.COMPANY);
+        validate(input);
+
+        Vacancy vacancy = new Vacancy();
+        vacancy.companyId = actor.companyId();
+        vacancy.title = input.title.trim();
+        vacancy.specialization = input.specialization.trim();
+        vacancy.minExperienceYears = input.minExperienceYears;
+        vacancy.salaryBudgetMax = input.salaryBudgetMax;
+        vacancy.status = "open";
+
+        vacancyRepository.save(vacancy);
+        return vacancy;
+    }
+
+    /** Рекрутер видит все вакансии, компания только свои. */
+    public List<Vacancy> getVacancies(Actor actor) {
+        List<Vacancy> all = vacancyRepository.findAll();
         if (actor.isRecruiter()) {
             return all;
         }
         return all.stream()
-                .filter(v -> actor.companyId().equals(v.companyId))
-                .toList();
+                .filter(v -> v.companyId.equals(actor.companyId()))
+                .collect(Collectors.toList());
     }
 
-    /** Создать вакансию. Только company, поля валидируются. */
-    public Vacancy createVacancy(Vacancy vacancy, Actor actor) {
-        actor.requireRole(Role.COMPANY);
-        vacancy.companyId = actor.companyId();
-        vacancy.status = VacancyStatus.open.name();
-        DomainValidator.vacancy(vacancy);
-        repository.save(vacancy);
-        return vacancy;
+    /** Карточка вакансии со списком предложенных кандидатур. */
+    public Map<String, Object> getVacancyCard(Actor actor, long vacancyId) {
+        Vacancy v = vacancyRepository.findById(vacancyId);
+        if (v == null) {
+            throw new NotFoundException("Вакансия не найдена: " + vacancyId);
+        }
+        if (actor.isCompany() && !v.companyId.equals(actor.companyId())) {
+            throw new ForbiddenException("Вакансия принадлежит другой компании");
+        }
+
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("vacancyId", v.vacancyId);
+        card.put("companyId", v.companyId);
+        card.put("title", v.title);
+        card.put("specialization", v.specialization);
+        card.put("minExperienceYears", v.minExperienceYears);
+        card.put("salaryBudgetMax", v.salaryBudgetMax);
+        card.put("status", v.status);
+
+        List<Map<String, Object>> applications = new ArrayList<>();
+        for (Map<String, Object> row : applicationRepository.findDetailedByVacancyId(vacancyId)) {
+            Map<String, Object> candidate = new LinkedHashMap<>();
+            candidate.put("candidateId", row.get("candidateId"));
+            candidate.put("name", row.get("candidateName"));
+            candidate.put("specialization", row.get("candidateSpecialization"));
+            candidate.put("experienceYears", row.get("candidateExperience"));
+            candidate.put("salaryExpectation", row.get("candidateSalary"));
+
+            Map<String, Object> application = new LinkedHashMap<>();
+            application.put("applicationId", row.get("applicationId"));
+            application.put("status", row.get("status"));
+            application.put("candidate", candidate);
+            applications.add(application);
+        }
+        card.put("applications", applications);
+        return card;
     }
 
-    /** Закрыть вакансию. Только recruiter, нужна хотя бы одна started-кандидатура. */
-    public void closeVacancy(Long vacancyId, Actor actor) {
-        Vacancy vacancy = repository.findById(vacancyId);
+    /** Закрывает вакансию: только рекрутер, нужна хотя бы одна кандидатура started. */
+    public Map<String, Object> closeVacancy(Actor actor, long vacancyId) {
+        Vacancy vacancy = vacancyRepository.findById(vacancyId);
         if (vacancy == null) {
             throw new NotFoundException("Вакансия не найдена: " + vacancyId);
         }
-        boolean hasStarted = repository.hasStartedApplication(vacancyId);
+        boolean hasStarted = vacancyRepository.hasStartedApplication(vacancyId);
         TransitionRules.close(vacancy, actor, hasStarted);
-        repository.updateStatus(vacancyId, VacancyStatus.closed.name());
+        vacancyRepository.updateStatus(vacancyId, "closed");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("vacancyId", vacancyId);
+        result.put("status", "closed");
+        return result;
+    }
+
+    private void validate(Vacancy input) {
+        if (input == null) {
+            throw new BadRequestException("Пустое тело запроса");
+        }
+        if (input.title == null || input.title.isBlank()) {
+            throw new BadRequestException("Поле title не должно быть пустым");
+        }
+        if (input.specialization == null || input.specialization.isBlank()) {
+            throw new BadRequestException("Поле specialization не должно быть пустым");
+        }
+        if (input.minExperienceYears == null || input.minExperienceYears < 0) {
+            throw new BadRequestException("Поле minExperienceYears должно быть целым числом не меньше 0");
+        }
+        if (input.salaryBudgetMax == null || input.salaryBudgetMax.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Поле salaryBudgetMax должно быть положительным числом");
+        }
     }
 }
