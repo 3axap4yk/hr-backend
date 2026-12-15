@@ -1,51 +1,37 @@
 package hr.backend.api.vacancy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import hr.backend.api.common.JsonIO;
+import hr.backend.api.common.Router;
+import hr.backend.domain.Actor;
+import hr.backend.domain.Vacancy;
 import hr.backend.service.vacancy.VacancyService;
 
 import java.io.IOException;
-import java.io.OutputStream;
+import java.util.Map;
 
-public class VacancyController implements HttpHandler {
+public class VacancyController {
+
     private final VacancyService service = new VacancyService();
-    private final ObjectMapper mapper = new ObjectMapper();
 
-    @Override
-    public void handle(HttpExchange exchange) throws IOException {
-        String method = exchange.getRequestMethod();
-        String path = exchange.getRequestURI().getPath();
-
-        if (path.equals("/api/vacancies") && method.equals("GET")) {
-            getAllVacancies(exchange);
-        } else if (path.equals("/api/vacancies") && method.equals("POST")) {
-            createVacancy(exchange);
-        } else {
-            sendResponse(exchange, 404, "{\"error\": \"Not found\"}");
-        }
+    /** Регистрирует маршруты вакансий в роутере. */
+    public void register(Router router) {
+        router.add("POST", "/api/vacancies", this::create);
+        router.add("GET", "/api/vacancies", this::list);
+        router.add("GET", "/api/vacancies/{id}", this::get);
     }
 
-    private void getAllVacancies(HttpExchange exchange) throws IOException {
-        String response = mapper.writeValueAsString(service.getAllVacancies());
-        sendResponse(exchange, 200, response);
+    private void create(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
+        Vacancy input = JsonIO.readBody(exchange, Vacancy.class);
+        JsonIO.send(exchange, 201, service.createVacancy(actor, input));
     }
 
-    private void createVacancy(HttpExchange exchange) throws IOException {
-        try {
-            // Пока заглушка, B перепишет это через сервис
-            service.createVacancy(null);
-            sendResponse(exchange, 201, "{}");
-        } catch (UnsupportedOperationException e) {
-            sendResponse(exchange, 501, "{\"error\": \"Not Implemented\"}");
-        }
+    private void list(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
+        JsonIO.send(exchange, 200, service.getVacancies(actor));
     }
 
-    private void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {
-        exchange.getResponseHeaders().set("Content-Type", "application/json");
-        exchange.sendResponseHeaders(statusCode, response.getBytes().length);
-        try (OutputStream os = exchange.getResponseBody()) {
-            os.write(response.getBytes());
-        }
+    private void get(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
+        long id = Router.idParam(params, "id");
+        JsonIO.send(exchange, 200, service.getVacancyCard(actor, id));
     }
 }
