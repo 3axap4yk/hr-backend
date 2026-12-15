@@ -16,10 +16,16 @@ public class CandidateController {
     public void register(Router router) {
         router.add("GET", "/api/candidates", this::list);
         router.add("POST", "/api/candidates", this::create);
+        router.add("GET", "/api/candidates/{id}", this::get);
     }
 
     private void list(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
         JsonIO.send(exchange, 200, service.getAllCandidates(actor));
+    }
+
+    private void get(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
+        long candidateId = Router.idParam(params, "id");
+        JsonIO.send(exchange, 200, service.getCandidate(actor, candidateId));
     }
 
     private void create(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
