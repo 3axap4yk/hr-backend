@@ -21,10 +21,11 @@ public class Main {
 
         router.addPublic("GET", "/health", (exchange, actor, params) ->
                 JsonIO.send(exchange, 200, Map.of("status", "ok")));
+                
+        new VacancyController().register(router);
 
         // Старые контроллеры: временно, пока срезы не перенесены на Router.
         // Каждую строку удаляем, когда соответствующие маршруты переехали в Router.
-        server.createContext("/api/vacancies", new VacancyController());
         server.createContext("/api/candidates", new CandidateController());
 
         server.createContext("/", new ErrorHandler(router));
