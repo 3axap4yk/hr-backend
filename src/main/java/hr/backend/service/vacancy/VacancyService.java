@@ -6,6 +6,7 @@ import hr.backend.domain.Vacancy;
 import hr.backend.domain.exception.BadRequestException;
 import hr.backend.domain.exception.ForbiddenException;
 import hr.backend.domain.exception.NotFoundException;
+import hr.backend.domain.transition.TransitionRules;
 import hr.backend.repository.application.ApplicationRepository;
 import hr.backend.repository.vacancy.VacancyRepository;
 
@@ -85,6 +86,22 @@ public class VacancyService {
         }
         card.put("applications", applications);
         return card;
+    }
+
+    /** Закрывает вакансию: только рекрутер, нужна хотя бы одна кандидатура started. */
+    public Map<String, Object> closeVacancy(Actor actor, long vacancyId) {
+        Vacancy vacancy = vacancyRepository.findById(vacancyId);
+        if (vacancy == null) {
+            throw new NotFoundException("Вакансия не найдена: " + vacancyId);
+        }
+        boolean hasStarted = vacancyRepository.hasStartedApplication(vacancyId);
+        TransitionRules.close(vacancy, actor, hasStarted);
+        vacancyRepository.updateStatus(vacancyId, "closed");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("vacancyId", vacancyId);
+        result.put("status", "closed");
+        return result;
     }
 
     private void validate(Vacancy input) {

@@ -17,6 +17,9 @@ public enum Role {
     }
 
     public static Role fromHeader(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new BadRequestException("Не указана роль (recruiter или company)");
+        }
         String v = raw.trim().toLowerCase();
         for (Role role : values()) {
             if (role.value.equals(v)) {

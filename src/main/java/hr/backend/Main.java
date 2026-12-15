@@ -6,6 +6,7 @@ import hr.backend.api.common.ActorResolver;
 import hr.backend.api.common.ErrorHandler;
 import hr.backend.api.common.JsonIO;
 import hr.backend.api.common.Router;
+import hr.backend.api.matching.MatchingController;
 import hr.backend.api.vacancy.VacancyController;
 import hr.backend.service.company.CompanyService;
 
@@ -25,6 +26,8 @@ public class Main {
         new VacancyController().register(router);
 
         new CandidateController().register(router);
+
+        new MatchingController().register(router);
 
         server.createContext("/", new ErrorHandler(router));
 
