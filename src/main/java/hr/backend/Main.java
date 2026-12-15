@@ -24,9 +24,7 @@ public class Main {
                 
         new VacancyController().register(router);
 
-        // Старые контроллеры: временно, пока срезы не перенесены на Router.
-        // Каждую строку удаляем, когда соответствующие маршруты переехали в Router.
-        server.createContext("/api/candidates", new CandidateController());
+        new CandidateController().register(router);
 
         server.createContext("/", new ErrorHandler(router));
 
