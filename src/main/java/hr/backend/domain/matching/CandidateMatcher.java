@@ -33,11 +33,13 @@ public final class CandidateMatcher {
             boolean salary = candidate.salaryExpectation.compareTo(vacancy.salaryBudgetMax) <= 0;
             Criteria criteria = new Criteria(
                     new Criterion(specialization ? 1 : 0, specialization
-                            ? "Специализация совпадает" : "Специализация отличается"),
-                    new Criterion(experience ? 1 : 0, experience
-                            ? "Опыт не меньше требуемого" : "Опыта недостаточно"),
+                            ? "Специализация совпадает: " + candidate.specialization.strip() + " и " + vacancy.specialization.strip()
+                            : "Специализации различаются: " + candidate.specialization.strip() + " и " + vacancy.specialization.strip()),
+                    new Criterion(experience ? 1 : 0, "Опыт " + years(candidate.experienceYears)
+                            + ", требуется " + years(vacancy.minExperienceYears)),
                     new Criterion(salary ? 1 : 0, salary
-                            ? "Зарплатные ожидания в пределах бюджета" : "Зарплатные ожидания превышают бюджет"));
+                            ? "Ожидания " + candidate.salaryExpectation.toPlainString() + " не превышают бюджет " + vacancy.salaryBudgetMax.toPlainString()
+                            : "Ожидания " + candidate.salaryExpectation.toPlainString() + " превышают бюджет " + vacancy.salaryBudgetMax.toPlainString()));
             int score = criteria.specialization().score() + criteria.experience().score() + criteria.salary().score();
             results.add(new MatchResult(candidate.candidateId, candidate.name, score, criteria));
         }
@@ -45,5 +47,15 @@ public final class CandidateMatcher {
         results.sort(Comparator.comparingInt(MatchResult::totalScore).reversed()
                 .thenComparing(MatchResult::candidateId));
         return List.copyOf(results);
+    }
+    private static String years(int value) {
+        int lastTwo = value % 100;
+        String unit = lastTwo >= 11 && lastTwo <= 14 ? "лет"
+                : switch (value % 10) {
+                    case 1 -> "год";
+                    case 2, 3, 4 -> "года";
+                    default -> "лет";
+                };
+        return value + " " + unit;
     }
 }

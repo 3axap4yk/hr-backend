@@ -95,12 +95,12 @@
     { "candidateId": 1, "name": "Иван", "totalScore": 3,
       "criteria": {
         "specialization": { "score": 1, "explanation": "Специализация совпадает: Java и Java" },
-        "experience":     { "score": 1, "explanation": "Опыт 4 лет не меньше требуемых 3" },
+        "experience":     { "score": 1, "explanation": "Опыт 4 года, требуется 3 года" },
         "salary":         { "score": 1, "explanation": "Ожидания 180000 не превышают бюджет 200000" } } },
     { "candidateId": 3, "name": "Олег", "totalScore": 0,
       "criteria": {
         "specialization": { "score": 0, "explanation": "Специализации различаются: QA и Java" },
-        "experience":     { "score": 0, "explanation": "Опыта 1 год меньше требуемых 3" },
+        "experience":     { "score": 0, "explanation": "Опыт 1 год, требуется 3 года" },
         "salary":         { "score": 0, "explanation": "Ожидания 230000 превышают бюджет 200000" } } } ] }
 ```
 Специализации сравниваются без учёта регистра и пробелов по краям.
