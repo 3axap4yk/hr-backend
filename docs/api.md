@@ -163,8 +163,13 @@
 Статусы без записей возвращаются с нулём.
 
 ### Дополнительно (после обязательной части)
-- `GET /api/vacancies/{id}/applications.csv`: выгрузка кандидатур и статусов в CSV.
-- `GET /api/analytics/proposals-by-vacancy`: количество предложений по каждой вакансии.
+- `GET /api/vacancies/{id}/applications.csv` — выгрузка кандидатур и статусов в CSV.
+  Заголовки: `applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status`.
+  Роль: recruiter — любую вакансию; company — только свою (иначе 403). Неизвестная вакансия — 404.
+- `GET /api/analytics/proposals-by-vacancy` — количество предложений по каждой вакансии.
+  Роль: recruiter — все вакансии, company — только свои. Ответ: массив
+  `{ "vacancyId": 1, "title": "Java-разработчик", "companyId": "C1", "proposals": 2 }`.
+  Вакансии без предложений возвращаются с `proposals: 0`.
 
 ## Тестовые данные (после запуска БД)
 

@@ -68,7 +68,37 @@ public class ApplicationRepository {
         return list;
     }
 
-        /** Сохраняет кандидатуру в переданной транзакции и заполняет app.applicationId. */
+    /** Строки для CSV-выгрузки: кандидатура + кандидат + статус, по порядку application_id. */
+    public List<Map<String, Object>> findForCsvByVacancyId(Long vacancyId) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT a.application_id, a.status, a.candidate_id, c.name AS candidate_name, " +
+                "c.specialization AS candidate_specialization, c.experience_years AS candidate_experience, " +
+                "c.salary_expectation AS candidate_salary " +
+                "FROM applications a JOIN candidates c ON a.candidate_id = c.candidate_id " +
+                "WHERE a.vacancy_id = ? ORDER BY a.application_id";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, vacancyId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("applicationId", rs.getLong("application_id"));
+                    item.put("status", rs.getString("status"));
+                    item.put("candidateId", rs.getLong("candidate_id"));
+                    item.put("candidateName", rs.getString("candidate_name"));
+                    item.put("candidateSpecialization", rs.getString("candidate_specialization"));
+                    item.put("candidateExperience", rs.getInt("candidate_experience"));
+                    item.put("candidateSalary", rs.getBigDecimal("candidate_salary"));
+                    list.add(item);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Ошибка получения данных для CSV", e);
+        }
+        return list;
+    }
+
+    /** Сохраняет кандидатуру в переданной транзакции и заполняет app.applicationId. */
     public void save(Connection conn, Application app) throws SQLException {
         String sql = "INSERT INTO applications (vacancy_id, candidate_id, status) VALUES (?, ?, ?) RETURNING application_id";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -81,7 +111,7 @@ public class ApplicationRepository {
         }
     }
 
-        /**
+    /**
      * Меняет статус только если сейчас он равен expectedStatus.
      * Возвращает число изменённых строк: 0 значит, статус уже другой (или записи нет), сервис отвечает 409.
      */
