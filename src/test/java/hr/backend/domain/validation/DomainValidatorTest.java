@@ -57,4 +57,22 @@ class DomainValidatorTest {
         for (String s : new String[]{null,"","PROPOSED","unknown"})
             assertThrows(BadRequestException.class, () -> DomainValidator.applicationStatus(s));
     }
-}
+    @Test void validationMessagesAreInRussian() {
+        assertEquals("Вакансия: обязательное значение", assertThrows(BadRequestException.class,
+                () -> DomainValidator.vacancy(null)).getMessage());
+        assertEquals("Кандидат: обязательное значение", assertThrows(BadRequestException.class,
+                () -> DomainValidator.candidate(null)).getMessage());
+        Candidate c = candidate(); c.name = " ";
+        assertEquals("Имя кандидата: обязательное поле, не должно быть пустым", assertThrows(BadRequestException.class,
+                () -> DomainValidator.candidate(c)).getMessage());
+        c.name = "Иван"; c.experienceYears = -1;
+        assertEquals("Опыт кандидата: требуется целое число не меньше 0", assertThrows(BadRequestException.class,
+                () -> DomainValidator.candidate(c)).getMessage());
+        c.experienceYears = 0; c.salaryExpectation = BigDecimal.ZERO;
+        assertEquals("Зарплатные ожидания: требуется число больше 0", assertThrows(BadRequestException.class,
+                () -> DomainValidator.candidate(c)).getMessage());
+        assertEquals("Неизвестный статус вакансии: OPEN", assertThrows(BadRequestException.class,
+                () -> DomainValidator.vacancyStatus("OPEN")).getMessage());
+        assertEquals("Неизвестный статус кандидатуры: UNKNOWN", assertThrows(BadRequestException.class,
+                () -> DomainValidator.applicationStatus("UNKNOWN")).getMessage());
+    }}

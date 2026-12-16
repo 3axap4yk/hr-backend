@@ -20,7 +20,9 @@ class MatchingIT extends BaseIT {
         assertEquals(2, matches.get(1).get("totalScore").asInt());
         assertEquals(3, matches.get(2).get("candidateId").asLong());
         assertEquals(0, matches.get(2).get("totalScore").asInt());
-        // объяснения по всем трём критериям
+        assertEquals("Опыт 4 года, требуется 3 года", matches.get(0).get("criteria").get("experience").get("explanation").asText());
+        assertEquals("Ожидания 180000.00 не превышают бюджет 200000.00", matches.get(0).get("criteria").get("salary").get("explanation").asText());
+        // Пояснения по всем трём критериям.
         for (int i = 0; i < matches.size(); i++) {
             var criteria = matches.get(i).get("criteria");
             assertEquals(3, criteria.size());

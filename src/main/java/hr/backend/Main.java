@@ -1,6 +1,8 @@
 package hr.backend;
 
 import com.sun.net.httpserver.HttpServer;
+import hr.backend.api.analytics.AnalyticsController;
+import hr.backend.api.application.ApplicationController;
 import hr.backend.api.candidate.CandidateController;
 import hr.backend.api.common.ActorResolver;
 import hr.backend.api.common.ErrorHandler;
@@ -22,12 +24,12 @@ public class Main {
 
         router.addPublic("GET", "/health", (exchange, actor, params) ->
                 JsonIO.send(exchange, 200, Map.of("status", "ok")));
-                
+
         new VacancyController().register(router);
-
         new CandidateController().register(router);
-
         new MatchingController().register(router);
+        new ApplicationController().register(router);
+        new AnalyticsController().register(router);
 
         server.createContext("/", new ErrorHandler(router));
 

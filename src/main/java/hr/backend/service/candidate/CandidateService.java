@@ -3,11 +3,8 @@ package hr.backend.service.candidate;
 import hr.backend.domain.Actor;
 import hr.backend.domain.Candidate;
 import hr.backend.domain.Role;
-import hr.backend.domain.Vacancy;
 import hr.backend.domain.exception.ForbiddenException;
 import hr.backend.domain.exception.NotFoundException;
-import hr.backend.repository.application.ApplicationRepository;
-import hr.backend.repository.vacancy.VacancyRepository;
 import hr.backend.domain.validation.DomainValidator;
 import hr.backend.repository.candidate.CandidateRepository;
 
@@ -15,18 +12,13 @@ import java.util.List;
 
 public class CandidateService {
     private final CandidateRepository repository;
-    private final VacancyRepository vacancyRepository;
-    private final ApplicationRepository applicationRepository;
 
     public CandidateService() {
-        this(new CandidateRepository(), new VacancyRepository(), new ApplicationRepository());
+        this(new CandidateRepository());
     }
 
-    CandidateService(CandidateRepository repository, VacancyRepository vacancyRepository,
-            ApplicationRepository applicationRepository) {
+    CandidateService(CandidateRepository repository) {
         this.repository = repository;
-        this.vacancyRepository = vacancyRepository;
-        this.applicationRepository = applicationRepository;
     }
 
     public Candidate getCandidate(Actor actor, long candidateId) {
@@ -40,13 +32,9 @@ public class CandidateService {
         if (actor.isRecruiter()) {
             return candidate;
         }
-        if (actor.companyId() != null && !actor.companyId().isBlank()) {
-            for (Vacancy vacancy : vacancyRepository.findAll()) {
-                if (actor.companyId().equals(vacancy.companyId)
-                        && applicationRepository.existsByVacancyAndCandidate(vacancy.vacancyId, candidateId)) {
-                    return candidate;
-                }
-            }
+        if (actor.companyId() != null && !actor.companyId().isBlank()
+                && repository.existsCandidateInCompany(candidateId, actor.companyId())) {
+            return candidate;
         }
         throw new ForbiddenException("Кандидат не предложен на вакансии вашей компании");
     }

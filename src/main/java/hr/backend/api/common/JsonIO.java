@@ -3,6 +3,8 @@ package hr.backend.api.common;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sun.net.httpserver.HttpExchange;
 import hr.backend.domain.exception.BadRequestException;
 
@@ -14,13 +16,14 @@ import java.util.Collections;
 public final class JsonIO {
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .configure(DeserializationFeature.ACCEPT_FLOAT_AS_INT, false);
 
     private JsonIO() {
     }
 
-    /** Читает тело запроса как JSON и превращает его в объект нужного типа. */
     public static <T> T readBody(HttpExchange exchange, Class<T> type) throws IOException {
         byte[] bytes = exchange.getRequestBody().readAllBytes();
         if (new String(bytes, StandardCharsets.UTF_8).isBlank()) {
@@ -33,7 +36,6 @@ public final class JsonIO {
         }
     }
 
-    /** Отправляет объект как JSON с указанным кодом ответа (UTF-8). */
     public static void send(HttpExchange exchange, int status, Object body) throws IOException {
         byte[] bytes = MAPPER.writeValueAsBytes(body);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
@@ -43,7 +45,6 @@ public final class JsonIO {
         }
     }
 
-    /** Отправляет ошибку в едином формате {"error": "..."}. */
     public static void sendError(HttpExchange exchange, int status, String message) throws IOException {
         send(exchange, status, Collections.singletonMap("error", message));
     }

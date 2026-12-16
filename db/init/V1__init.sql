@@ -47,7 +47,10 @@ CREATE TABLE application_history (
                                      changed_by_role  VARCHAR(20) NOT NULL CHECK (changed_by_role IN ('recruiter','company')),
                                      rejection_reason VARCHAR(500),
                                      changed_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-                                     CONSTRAINT fk_hist_application FOREIGN KEY (application_id) REFERENCES applications(application_id) ON DELETE CASCADE
+                                     CONSTRAINT fk_hist_application FOREIGN KEY (application_id) REFERENCES applications(application_id) ON DELETE CASCADE,
+                                     CONSTRAINT chk_hist_from_status CHECK (from_status IS NULL OR from_status IN ('proposed','accepted','rejected','offer_confirmed','started')),
+                                     CONSTRAINT chk_hist_to_status   CHECK (to_status IN ('proposed','accepted','rejected','offer_confirmed','started')),
+                                     CONSTRAINT chk_hist_reject_reason CHECK (to_status <> 'rejected' OR (rejection_reason IS NOT NULL AND length(trim(rejection_reason)) > 0))
 );
 
 -- Чек-лист релокации
@@ -59,3 +62,13 @@ CREATE TABLE relocation_checklist_items (
                                             CONSTRAINT fk_checklist_application FOREIGN KEY (application_id) REFERENCES applications(application_id) ON DELETE CASCADE,
                                             CONSTRAINT uq_checklist_app_item UNIQUE (application_id, item_name)
 );
+
+-- Индексы на внешние ключи
+CREATE INDEX idx_applications_vacancy_id     ON applications(vacancy_id);
+CREATE INDEX idx_applications_candidate_id   ON applications(candidate_id);
+CREATE INDEX idx_applications_status         ON applications(status);
+CREATE INDEX idx_history_application_id      ON application_history(application_id);
+CREATE INDEX idx_history_changed_at          ON application_history(changed_at);
+CREATE INDEX idx_checklist_application_id    ON relocation_checklist_items(application_id);
+CREATE INDEX idx_vacancies_company_id        ON vacancies(company_id);
+CREATE INDEX idx_vacancies_status            ON vacancies(status);
