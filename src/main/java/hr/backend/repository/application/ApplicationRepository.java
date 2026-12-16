@@ -68,31 +68,30 @@ public class ApplicationRepository {
         return list;
     }
 
-    public void save(Application app) {
+        /** Сохраняет кандидатуру в переданной транзакции и заполняет app.applicationId. */
+    public void save(Connection conn, Application app) throws SQLException {
         String sql = "INSERT INTO applications (vacancy_id, candidate_id, status) VALUES (?, ?, ?) RETURNING application_id";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, app.vacancyId);
             ps.setLong(2, app.candidateId);
             ps.setString(3, app.status != null ? app.status : "proposed");
-
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) app.applicationId = rs.getLong("application_id");
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка сохранения кандидатуры", e);
         }
     }
 
-    public void updateStatus(Long id, String status) {
-        String sql = "UPDATE applications SET status = ?, updated_at = now() WHERE application_id = ?";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, status);
+        /**
+     * Меняет статус только если сейчас он равен expectedStatus.
+     * Возвращает число изменённых строк: 0 значит, статус уже другой (или записи нет), сервис отвечает 409.
+     */
+    public int updateStatusIfCurrent(Connection conn, Long id, String expectedStatus, String newStatus) throws SQLException {
+        String sql = "UPDATE applications SET status = ?, updated_at = now() WHERE application_id = ? AND status = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newStatus);
             ps.setLong(2, id);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка смены статуса кандидатуры", e);
+            ps.setString(3, expectedStatus);
+            return ps.executeUpdate();
         }
     }
 

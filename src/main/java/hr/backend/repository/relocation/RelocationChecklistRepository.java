@@ -9,18 +9,15 @@ import java.util.List;
 
 public class RelocationChecklistRepository {
 
-    public void createDefaultItems(Long applicationId) {
+        /** Создаёт 4 пункта чек-листа в переданной транзакции. Повтор нарушает UNIQUE (код 23505). */
+    public void createDefaultItems(Connection conn, Long applicationId) throws SQLException {
         String sql = "INSERT INTO relocation_checklist_items (application_id, item_name) VALUES " +
                 "(?, 'разрешение на работу'), (?, 'виза'), (?, 'жильё'), (?, 'первичное обустройство')";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, applicationId);
-            ps.setLong(2, applicationId);
-            ps.setLong(3, applicationId);
-            ps.setLong(4, applicationId);
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 1; i <= 4; i++) {
+                ps.setLong(i, applicationId);
+            }
             ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка создания чек-листа", e);
         }
     }
 
