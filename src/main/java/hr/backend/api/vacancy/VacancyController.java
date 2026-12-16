@@ -19,6 +19,7 @@ public class VacancyController {
         router.add("POST", "/api/vacancies", this::create);
         router.add("GET", "/api/vacancies", this::list);
         router.add("GET", "/api/vacancies/{id}", this::get);
+        router.add("POST", "/api/vacancies/{id}/close", this::close);
     }
 
     private void create(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
@@ -33,5 +34,10 @@ public class VacancyController {
     private void get(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
         long id = Router.idParam(params, "id");
         JsonIO.send(exchange, 200, service.getVacancyCard(actor, id));
+    }
+
+    private void close(HttpExchange exchange, Actor actor, Map<String, String> params) throws IOException {
+        long id = Router.idParam(params, "id");
+        JsonIO.send(exchange, 200, service.closeVacancy(actor, id));
     }
 }
