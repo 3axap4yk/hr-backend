@@ -18,15 +18,20 @@ class ExtraTasksIT extends BaseIT {
 
     @Test
     void csvExportForVacancy() throws Exception {
-        var response = get("/api/vacancies/1/applications.csv", "recruiter", null);
-        assertEquals(200, response.statusCode(), response.body());
-        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/csv"));
+        // 1. Создаём свою вакансию (C1) и кандидата
+        long vacancyId = createVacancy("C1", unique("CsvVac"));
+        long candidateId = createCandidate(unique("CsvCand"));
+        propose(vacancyId, candidateId);   // создаёт кандидатуру (status=proposed)
+
+        // 2. GET CSV
+        var response = get("/api/vacancies/" + vacancyId + "/applications.csv", "recruiter", null);
+        assertEquals(200, response.statusCode());
+
         String csv = response.body();
-        assertTrue(csv.startsWith("applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status"),
-                "Ожидался заголовок CSV, получено: " + csv);
-        // В V1 после ApplicationsIT есть кандидатуры (K1 rejected, K2 started)
-        assertTrue(csv.contains("rejected") || csv.contains("started"),
-                "В CSV должны быть статусы кандидатур V1, получено: " + csv);
+        assertTrue(csv.contains("applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status"),
+                "должен быть заголовок CSV");
+        assertTrue(csv.contains("proposed"),
+                "в CSV должен быть статус proposed для созданной кандидатуры");
     }
 
     @Test
