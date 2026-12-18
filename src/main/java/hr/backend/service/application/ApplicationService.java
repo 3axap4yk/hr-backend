@@ -17,6 +17,7 @@ import hr.backend.repository.vacancy.VacancyRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class ApplicationService {
 
@@ -25,6 +26,7 @@ public class ApplicationService {
     private final RelocationChecklistRepository checklistRepository;
     private final VacancyRepository vacancyRepository;
     private final CandidateRepository candidateRepository;
+    private final Consumer<Transaction.Work<Void>> runTransaction;
 
     public ApplicationService() {
         this(new ApplicationRepository(), new ApplicationHistoryRepository(),
@@ -36,6 +38,17 @@ public class ApplicationService {
                        RelocationChecklistRepository checklistRepository,
                        VacancyRepository vacancyRepository,
                        CandidateRepository candidateRepository) {
+        this(applicationRepository, historyRepository, checklistRepository, vacancyRepository,
+                candidateRepository, Transaction::run);
+    }
+
+    ApplicationService(ApplicationRepository applicationRepository,
+                       ApplicationHistoryRepository historyRepository,
+                       RelocationChecklistRepository checklistRepository,
+                       VacancyRepository vacancyRepository,
+                       CandidateRepository candidateRepository,
+                       Consumer<Transaction.Work<Void>> runTransaction) {
+        this.runTransaction = runTransaction;
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
         this.checklistRepository = checklistRepository;
@@ -61,7 +74,7 @@ public class ApplicationService {
         app.candidateId = candidateId;
         app.status = ApplicationStatus.proposed.name();
 
-        Transaction.run(conn -> {
+        runTransaction.accept(conn -> {
             applicationRepository.save(conn, app);
             historyRepository.save(conn, app.applicationId, null, "proposed", "recruiter", null);
             return null;
@@ -108,7 +121,7 @@ public class ApplicationService {
         String roleValue = actor.role().value();
         String reason = to == ApplicationStatus.rejected ? rejectionReason : null;
 
-        Transaction.run(conn -> {
+        runTransaction.accept(conn -> {
             int updated = applicationRepository.updateStatusIfCurrent(
                     conn, applicationId, from.name(), to.name());
             if (updated == 0) {
