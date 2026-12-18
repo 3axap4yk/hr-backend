@@ -3,7 +3,10 @@ package hr.backend.repository.analytics;
 import hr.backend.config.DatabaseConfig;
 
 import java.sql.*;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class AnalyticsRepository {
@@ -71,6 +74,45 @@ public class AnalyticsRepository {
         }
         result.put("applications", applications);
 
+        return result;
+    }
+
+    /**
+     * Количество предложений (кандидатур) по каждой вакансии.
+     * companyId == null — по всем вакансиям; иначе — только по вакансиям этой компании.
+     * Вакансии без предложений возвращаются с нулём.
+     */
+    public List<Map<String, Object>> countProposalsByVacancy(String companyId) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        String sql;
+        if (companyId == null) {
+            sql = "SELECT v.vacancy_id, v.title, v.company_id, COUNT(a.application_id) AS proposals " +
+                    "FROM vacancies v LEFT JOIN applications a ON a.vacancy_id = v.vacancy_id " +
+                    "GROUP BY v.vacancy_id, v.title, v.company_id ORDER BY v.vacancy_id";
+        } else {
+            sql = "SELECT v.vacancy_id, v.title, v.company_id, COUNT(a.application_id) AS proposals " +
+                    "FROM vacancies v LEFT JOIN applications a ON a.vacancy_id = v.vacancy_id " +
+                    "WHERE v.company_id = ? " +
+                    "GROUP BY v.vacancy_id, v.title, v.company_id ORDER BY v.vacancy_id";
+        }
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (companyId != null) {
+                ps.setString(1, companyId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("vacancyId", rs.getLong("vacancy_id"));
+                    item.put("title", rs.getString("title"));
+                    item.put("companyId", rs.getString("company_id"));
+                    item.put("proposals", rs.getInt("proposals"));
+                    result.add(item);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Ошибка аналитики предложений по вакансиям", e);
+        }
         return result;
     }
 }

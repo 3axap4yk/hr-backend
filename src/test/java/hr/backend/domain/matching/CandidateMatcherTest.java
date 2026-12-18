@@ -58,4 +58,24 @@ class CandidateMatcherTest {
             assertFalse(detail.get("explanation").asText().isBlank());
         }
     }
-}
+    @Test void explanationsContainActualValuesForBothOutcomes() {
+        var results = CandidateMatcher.match(vacancy("Java", 3, "200000"),
+                List.of(candidate(1,"Java",4,"180000"), candidate(2,"QA",1,"230000")));
+        assertEquals("Специализация совпадает: Java и Java", results.get(0).criteria().specialization().explanation());
+        assertEquals("Опыт 4 года, требуется 3 года", results.get(0).criteria().experience().explanation());
+        assertEquals("Ожидания 180000 не превышают бюджет 200000", results.get(0).criteria().salary().explanation());
+        assertEquals("Специализации различаются: QA и Java", results.get(1).criteria().specialization().explanation());
+        assertEquals("Опыт 1 год, требуется 3 года", results.get(1).criteria().experience().explanation());
+        assertEquals("Ожидания 230000 превышают бюджет 200000", results.get(1).criteria().salary().explanation());
+    }
+
+    @Test void experienceUsesCorrectUnitsAndSalaryPreservesDecimals() {
+        for (var entry : Map.of(0,"0 лет",1,"1 год",2,"2 года",5,"5 лет",11,"11 лет",14,"14 лет",21,"21 год",22,"22 года",25,"25 лет",111,"111 лет").entrySet()) {
+            var criteria = CandidateMatcher.match(vacancy("Java",entry.getKey(),"200000.50"),
+                    List.of(candidate(1,"Java",entry.getKey(),"200000.50"))).get(0).criteria();
+            assertEquals("Опыт " + entry.getValue() + ", требуется " + entry.getValue(), criteria.experience().explanation());
+            assertEquals(1, criteria.experience().score());
+            assertEquals("Ожидания 200000.50 не превышают бюджет 200000.50", criteria.salary().explanation());
+            assertEquals(1, criteria.salary().score());
+        }
+    }}

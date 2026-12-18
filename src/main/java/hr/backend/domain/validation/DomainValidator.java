@@ -8,34 +8,34 @@ import java.math.BigDecimal;
 public final class DomainValidator {
     private DomainValidator() {}
     public static void vacancy(Vacancy v) {
-        required(v,"Vacancy"); text(v.companyId,"companyId"); text(v.title,"title");
-        text(v.specialization,"specialization"); nonNegative(v.minExperienceYears,"minExperienceYears");
-        positive(v.salaryBudgetMax,"salaryBudgetMax");
+        required(v,"Вакансия"); text(v.companyId,"Идентификатор компании"); text(v.title,"Название вакансии");
+        text(v.specialization,"Специализация"); nonNegative(v.minExperienceYears,"Минимальный опыт");
+        positive(v.salaryBudgetMax,"Максимальный зарплатный бюджет");
     }
     public static void candidate(Candidate c) {
-        required(c,"Candidate"); text(c.name,"name"); text(c.specialization,"specialization");
-        nonNegative(c.experienceYears,"experienceYears"); positive(c.salaryExpectation,"salaryExpectation");
+        required(c,"Кандидат"); text(c.name,"Имя кандидата"); text(c.specialization,"Специализация");
+        nonNegative(c.experienceYears,"Опыт кандидата"); positive(c.salaryExpectation,"Зарплатные ожидания");
     }
     public static void text(String s, String field) {
-        if (s == null || s.isBlank()) throw new BadRequestException(field + " is required and must not be blank");
+        if (s == null || s.isBlank()) throw new BadRequestException(field + ": обязательное поле, не должно быть пустым");
     }
     public static void required(Object value, String field) {
-        if (value == null) throw new BadRequestException(field + " is required");
+        if (value == null) throw new BadRequestException(field + ": обязательное значение");
     }
     private static void nonNegative(Integer n, String field) {
-        if (n == null || n < 0) throw new BadRequestException(field + " must be >= 0");
+        if (n == null || n < 0) throw new BadRequestException(field + ": требуется целое число не меньше 0");
     }
     private static void positive(BigDecimal n, String field) {
-        if (n == null || n.signum() <= 0) throw new BadRequestException(field + " must be > 0");
+        if (n == null || n.signum() <= 0) throw new BadRequestException(field + ": требуется число больше 0");
     }
     public static VacancyStatus vacancyStatus(String value) {
-        required(value,"Vacancy status");
+        required(value,"Статус вакансии");
         try { return VacancyStatus.valueOf(value); }
-        catch (IllegalArgumentException e) { throw new BadRequestException("Unknown vacancy status: " + value); }
+        catch (IllegalArgumentException e) { throw new BadRequestException("Неизвестный статус вакансии: " + value); }
     }
     public static ApplicationStatus applicationStatus(String value) {
-        required(value,"Application status");
+        required(value,"Статус кандидатуры");
         try { return ApplicationStatus.valueOf(value); }
-        catch (IllegalArgumentException e) { throw new BadRequestException("Unknown application status: " + value); }
+        catch (IllegalArgumentException e) { throw new BadRequestException("Неизвестный статус кандидатуры: " + value); }
     }
 }
