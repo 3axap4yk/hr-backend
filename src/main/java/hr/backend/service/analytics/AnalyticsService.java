@@ -2,6 +2,7 @@ package hr.backend.service.analytics;
 
 import hr.backend.domain.Actor;
 import hr.backend.repository.analytics.AnalyticsRepository;
+import hr.backend.repository.analytics.AnalyticsRepository.CompanyAnalytics;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,7 +10,15 @@ import java.util.Map;
 
 public class AnalyticsService {
 
-    private final AnalyticsRepository repository = new AnalyticsRepository();
+    private final AnalyticsRepository repository;
+
+    public AnalyticsService() {
+        this(new AnalyticsRepository());
+    }
+
+    AnalyticsService(AnalyticsRepository repository) {
+        this.repository = repository;
+    }
 
     /** Сводка: recruiter — по всем данным, company — только по своим вакансиям и кандидатурам. */
     public Map<String, Object> summary(Actor actor) {
@@ -20,9 +29,9 @@ public class AnalyticsService {
             vacancies = repository.countVacanciesByStatus();
             applications = repository.countApplicationsByStatus();
         } else {
-            Map<String, Object> scoped = repository.analyticsForCompany(actor.companyId());
-            vacancies = castIntMap(scoped.get("vacancies"));
-            applications = castIntMap(scoped.get("applications"));
+            CompanyAnalytics scoped = repository.analyticsForCompany(actor.companyId());
+            vacancies = scoped.vacancies();
+            applications = scoped.applications();
         }
 
         Map<String, Integer> vacanciesFull = withZeros(vacancies, "open", "closed");
@@ -39,11 +48,6 @@ public class AnalyticsService {
     public List<Map<String, Object>> proposalsByVacancy(Actor actor) {
         String companyId = actor.isRecruiter() ? null : actor.companyId();
         return repository.countProposalsByVacancy(companyId);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Integer> castIntMap(Object value) {
-        return value instanceof Map<?, ?> m ? (Map<String, Integer>) m : Map.of();
     }
 
     private static Map<String, Integer> withZeros(Map<String, Integer> source, String... keys) {

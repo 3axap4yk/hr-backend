@@ -104,6 +104,14 @@ class ApplicationServiceTest {
                     return items;
                 }
 
+                @Override public ChecklistItem findByApplicationAndItem(Long appId, Long itemId) {
+                    assertEquals(APP, appId);
+                    return items.stream()
+                            .filter(i -> i.itemId != null && i.itemId.equals(itemId))
+                            .findFirst()
+                            .orElse(null);
+                }
+
                 @Override public ChecklistItem markCompleted(Long id, Long itemId) {
                     assertEquals(APP, id);
                     assertEquals(ITEM, itemId);

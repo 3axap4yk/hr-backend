@@ -34,7 +34,7 @@ curl.exe -i http://localhost:8080/api/vacancies -H "X-Role: recruiter"
 
 Ответ 200:
 
-{"vacancyId":1,"companyId":"C1","title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000.00,"status":"open"},{"vacancyId":2,"companyId":"C2","title":"QA-инженер","specialization":"QA","minExperienceYears":2,"salaryBudgetMax":150000.00,"status":"open"}
+[{"vacancyId":1,"companyId":"C1","title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000.00,"status":"open"},{"vacancyId":2,"companyId":"C2","title":"QA-инженер","specialization":"QA","minExperienceYears":2,"salaryBudgetMax":150000.00,"status":"open"}]
 
 Ошибки
 400 — без X-Role:

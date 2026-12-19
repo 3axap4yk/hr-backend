@@ -21,8 +21,17 @@ import java.util.stream.Collectors;
 
 public class VacancyService {
 
-    private final VacancyRepository vacancyRepository = new VacancyRepository();
-    private final ApplicationRepository applicationRepository = new ApplicationRepository();
+    private final VacancyRepository vacancyRepository;
+    private final ApplicationRepository applicationRepository;
+
+    public VacancyService() {
+        this(new VacancyRepository(), new ApplicationRepository());
+    }
+
+    VacancyService(VacancyRepository vacancyRepository, ApplicationRepository applicationRepository) {
+        this.vacancyRepository = vacancyRepository;
+        this.applicationRepository = applicationRepository;
+    }
 
     /** Создаёт вакансию от имени компании. Статус open и companyId ставит сервис, не клиент. */
     public Vacancy createVacancy(Actor actor, Vacancy input) {
@@ -120,6 +129,9 @@ public class VacancyService {
         if (input == null) {
             throw new BadRequestException("Пустое тело запроса");
         }
+        // Проверяем только поля, которые приходят от клиента.
+        // companyId и status выставляет сервис, поэтому DomainValidator.vacancy
+        // (который требует companyId) здесь не подходит целиком.
         if (input.title == null || input.title.isBlank()) {
             throw new BadRequestException("Поле title не должно быть пустым");
         }

@@ -9,6 +9,11 @@ import java.sql.SQLException;
 /**
  * Выполняет несколько операций с БД одной транзакцией.
  * Всё успешно: commit. Любая ошибка: rollback, ничего не сохраняется.
+ *
+ * Уровень изоляции — READ COMMITTED (явно). Для операций с блокировкой строк
+ * (SELECT ... FOR UPDATE) этого достаточно: параллельный запрос, пытающийся
+ * изменить ту же строку, будет ждать завершения транзакции, а затем увидит
+ * актуальный статус и получит 409 через условный UPDATE.
  */
 public final class Transaction {
 
@@ -26,6 +31,7 @@ public final class Transaction {
     public static <T> T run(Work<T> work) {
         try (Connection conn = DatabaseConfig.getConnection()) {
             conn.setAutoCommit(false);
+            conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             try {
                 T result = work.execute(conn);
                 conn.commit();

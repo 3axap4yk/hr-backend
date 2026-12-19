@@ -1,7 +1,6 @@
 package hr.backend.it;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -9,21 +8,16 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Доп. задания 14 (CSV) и 15 (proposals-by-vacancy).
  * Требует: docker compose up -d + запущенное приложение.
- * Рекомендуется запускать после ApplicationsIT (там уже созданы кандидатуры на V1).
- * Запуск: mvn test -Dtest=ExtraTasksIT
+ * Запуск: mvn test -Dtest=ExtraTasksIT  (или mvn verify)
  */
 class ExtraTasksIT extends BaseIT {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Test
     void csvExportForVacancy() throws Exception {
-        // 1. Создаём свою вакансию (C1) и кандидата
         long vacancyId = createVacancy("C1", unique("CsvVac"));
         long candidateId = createCandidate(unique("CsvCand"));
-        propose(vacancyId, candidateId);   // создаёт кандидатуру (status=proposed)
+        propose(vacancyId, candidateId);
 
-        // 2. GET CSV
         var response = get("/api/vacancies/" + vacancyId + "/applications.csv", "recruiter", null);
         assertEquals(200, response.statusCode());
 

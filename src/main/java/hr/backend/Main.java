@@ -12,13 +12,17 @@ import hr.backend.api.matching.MatchingController;
 import hr.backend.api.vacancy.VacancyController;
 import hr.backend.service.company.CompanyService;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.Executors;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        int port = resolvePort();
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
 
         Router router = new Router(new ActorResolver(new CompanyService()));
 
@@ -35,7 +39,24 @@ public class Main {
 
         server.setExecutor(Executors.newFixedThreadPool(8));
         server.start();
-        System.out.println("Server started on port 8080");
-        System.out.println("Try: http://localhost:8080/health");
+        System.out.println("Server started on port " + port);
+        System.out.println("Try: http://localhost:" + port + "/health");
+    }
+
+    private static int resolvePort() {
+        String env = System.getenv("SERVER_PORT");
+        if (env != null && !env.isBlank()) {
+            return Integer.parseInt(env.trim());
+        }
+        Properties props = new Properties();
+        try (InputStream in = Main.class.getClassLoader().getResourceAsStream("application.properties")) {
+            if (in != null) {
+                props.load(in);
+            }
+        } catch (IOException ignored) {
+            // fallback
+        }
+        String port = props.getProperty("server.port", "8080");
+        return Integer.parseInt(port.trim());
     }
 }

@@ -9,7 +9,7 @@ curl.exe -i http://localhost:8080/api/applications/1/checklist -H "X-Role: recru
 
 Ответ 200:
 
-{"itemId":1,"applicationId":1,"itemName":"разрешение на работу","completed":false},{"itemId":2,"applicationId":1,"itemName":"виза","completed":false},{"itemId":3,"applicationId":1,"itemName":"жильё","completed":false},{"itemId":4,"applicationId":1,"itemName":"первичное обустройство","completed":false}
+[{"itemId":1,"applicationId":1,"itemName":"разрешение на работу","completed":false},{"itemId":2,"applicationId":1,"itemName":"виза","completed":false},{"itemId":3,"applicationId":1,"itemName":"жильё","completed":false},{"itemId":4,"applicationId":1,"itemName":"первичное обустройство","completed":false}]
 
 Ошибки
 409 — чек-листа нет:

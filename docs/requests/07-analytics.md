@@ -41,4 +41,4 @@ curl.exe -i http://localhost:8080/api/analytics/proposals-by-vacancy -H "X-Role:
 
 Ответ 200:
 
-{"vacancyId":1,"title":"Java-разработчик","companyId":"C1","proposals":1},{"vacancyId":2,"title":"QA-инженер","companyId":"C2","proposals":0}
+[{"vacancyId":1,"title":"Java-разработчик","companyId":"C1","proposals":1},{"vacancyId":2,"title":"QA-инженер","companyId":"C2","proposals":0}]

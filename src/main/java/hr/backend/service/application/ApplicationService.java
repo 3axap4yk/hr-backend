@@ -193,15 +193,18 @@ public class ApplicationService {
     public ChecklistItem completeChecklistItem(Actor actor, long applicationId, long itemId) {
         actor.requireRole(Role.RECRUITER);
         requireApplication(applicationId);
-        List<ChecklistItem> items = checklistRepository.findByApplicationId(applicationId);
-        if (items.isEmpty()) {
+        if (checklistRepository.findByApplicationId(applicationId).isEmpty()) {
             throw new ConflictException("Чек-лист ещё не создан (нужен подтверждённый офер)");
         }
-        boolean belongs = items.stream().anyMatch(i -> i.itemId != null && i.itemId == itemId);
-        if (!belongs) {
+        ChecklistItem item = checklistRepository.findByApplicationAndItem(applicationId, itemId);
+        if (item == null) {
             throw new NotFoundException("Пункт чек-листа не найден у этой кандидатуры: " + itemId);
         }
-        return checklistRepository.markCompleted(applicationId, itemId);
+        ChecklistItem updated = checklistRepository.markCompleted(applicationId, itemId);
+        if (updated == null) {
+            throw new NotFoundException("Пункт чек-листа не найден у этой кандидатуры: " + itemId);
+        }
+        return updated;
     }
 
     /**
