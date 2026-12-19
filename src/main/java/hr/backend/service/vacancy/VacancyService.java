@@ -17,20 +17,29 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class VacancyService {
 
     private final VacancyRepository vacancyRepository;
     private final ApplicationRepository applicationRepository;
+    private final Function<Transaction.Work<Map<String, Object>>, Map<String, Object>> runTransaction;
 
     public VacancyService() {
-        this(new VacancyRepository(), new ApplicationRepository());
+        this(new VacancyRepository(), new ApplicationRepository(), Transaction::run);
     }
 
     VacancyService(VacancyRepository vacancyRepository, ApplicationRepository applicationRepository) {
+        this(vacancyRepository, applicationRepository, Transaction::run);
+    }
+
+    VacancyService(VacancyRepository vacancyRepository,
+                   ApplicationRepository applicationRepository,
+                   Function<Transaction.Work<Map<String, Object>>, Map<String, Object>> runTransaction) {
         this.vacancyRepository = vacancyRepository;
         this.applicationRepository = applicationRepository;
+        this.runTransaction = runTransaction;
     }
 
     /** Создаёт вакансию от имени компании. Статус open и companyId ставит сервис, не клиент. */
@@ -105,7 +114,7 @@ public class VacancyService {
      * кандидата не создало запись на уже закрывающейся вакансии.
      */
     public Map<String, Object> closeVacancy(Actor actor, long vacancyId) {
-        return Transaction.run(conn -> {
+        return runTransaction.apply(conn -> {
             Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, vacancyId);
             if (vacancy == null) {
                 throw new NotFoundException("Вакансия не найдена: " + vacancyId);

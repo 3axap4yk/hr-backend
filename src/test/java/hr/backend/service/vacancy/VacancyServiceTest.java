@@ -80,6 +80,14 @@ class VacancyServiceTest {
                 @Override public List<Map<String, Object>> findDetailedByVacancyId(Long id) {
                     return List.of();
                 }
+            },
+            // Мок транзакции: не открывает соединение с БД, просто выполняет работу.
+            work -> {
+                try {
+                    return work.execute(null);
+                } catch (java.sql.SQLException e) {
+                    throw new AssertionError(e);
+                }
             });
 
     @Test void companyCreatesVacancy_trimsFields_setsOpenAndOwner() {

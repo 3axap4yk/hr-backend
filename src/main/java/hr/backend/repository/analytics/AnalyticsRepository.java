@@ -45,33 +45,29 @@ public class AnalyticsRepository {
     }
 
     public CompanyAnalytics analyticsForCompany(String companyId) {
-        Map<String, Integer> vacancies = new HashMap<>();
-        String sqlV = "SELECT status, COUNT(*) AS cnt FROM vacancies WHERE company_id = ? GROUP BY status";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sqlV)) {
-            ps.setString(1, companyId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) vacancies.put(rs.getString("status"), rs.getInt("cnt"));
+        return hr.backend.config.Transaction.run(conn -> {
+            Map<String, Integer> vacancies = new HashMap<>();
+            String sqlV = "SELECT status, COUNT(*) AS cnt FROM vacancies WHERE company_id = ? GROUP BY status";
+            try (PreparedStatement ps = conn.prepareStatement(sqlV)) {
+                ps.setString(1, companyId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) vacancies.put(rs.getString("status"), rs.getInt("cnt"));
+                }
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка аналитики компании (вакансии)", e);
-        }
 
-        Map<String, Integer> applications = new HashMap<>();
-        String sqlA = "SELECT a.status, COUNT(*) AS cnt FROM applications a " +
-                "JOIN vacancies v ON a.vacancy_id = v.vacancy_id " +
-                "WHERE v.company_id = ? GROUP BY a.status";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sqlA)) {
-            ps.setString(1, companyId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) applications.put(rs.getString("status"), rs.getInt("cnt"));
+            Map<String, Integer> applications = new HashMap<>();
+            String sqlA = "SELECT a.status, COUNT(*) AS cnt FROM applications a " +
+                    "JOIN vacancies v ON a.vacancy_id = v.vacancy_id " +
+                    "WHERE v.company_id = ? GROUP BY a.status";
+            try (PreparedStatement ps = conn.prepareStatement(sqlA)) {
+                ps.setString(1, companyId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) applications.put(rs.getString("status"), rs.getInt("cnt"));
+                }
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка аналитики компании (кандидатуры)", e);
-        }
 
-        return new CompanyAnalytics(vacancies, applications);
+            return new CompanyAnalytics(vacancies, applications);
+        });
     }
 
     /**

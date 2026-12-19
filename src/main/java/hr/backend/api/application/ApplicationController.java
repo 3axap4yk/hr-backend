@@ -96,6 +96,12 @@ public class ApplicationController {
             return null;
         }
         if (value instanceof Number n) {
+            if (n instanceof Double || n instanceof Float) {
+                double d = n.doubleValue();
+                if (d != Math.floor(d) || Double.isInfinite(d) || Double.isNaN(d)) {
+                    throw new BadRequestException("Некорректный числовой идентификатор: " + value);
+                }
+            }
             return n.longValue();
         }
         try {
