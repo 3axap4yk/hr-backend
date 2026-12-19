@@ -61,20 +61,29 @@ public class ApplicationService {
         if (candidateId == null) {
             throw new BadRequestException("Не указан candidateId");
         }
-        Vacancy vacancy = requireVacancy(vacancyId);
+        // Быстрая проверка до транзакции (для 400/403/404 без открытия транзакции).
+        Vacancy vacancyPre = requireVacancy(vacancyId);
         Candidate candidate = candidateRepository.findById(candidateId);
         if (candidate == null) {
             throw new NotFoundException("Кандидат не найден: " + candidateId);
         }
-        boolean pairExists = applicationRepository.existsByVacancyAndCandidate(vacancyId, candidateId);
-        TransitionRules.propose(vacancy, actor, pairExists);
+        boolean pairExistsPre = applicationRepository.existsByVacancyAndCandidate(vacancyId, candidateId);
+        TransitionRules.propose(vacancyPre, actor, pairExistsPre);
 
         Application app = new Application();
         app.vacancyId = vacancyId;
         app.candidateId = candidateId;
         app.status = ApplicationStatus.proposed.name();
 
+        // Внутри транзакции — повторная проверка под локом вакансии (защита от гонки с close).
         runTransaction.accept(conn -> {
+            Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, vacancyId);
+            if (vacancy == null) {
+                throw new NotFoundException("Вакансия не найдена: " + vacancyId);
+            }
+            boolean pairExists = applicationRepository.existsByVacancyAndCandidate(vacancyId, candidateId);
+            TransitionRules.propose(vacancy, actor, pairExists);
+
             applicationRepository.save(conn, app);
             historyRepository.save(conn, app.applicationId, null, "proposed", "recruiter", null);
             return null;
@@ -110,18 +119,32 @@ public class ApplicationService {
 
     private Map<String, Object> transition(Actor actor, long applicationId,
                                            ApplicationStatus to, String rejectionReason) {
+        // 1. Быстрая проверка до транзакции: NotFound/Forbidden/Conflict по ролям и статусам.
         Application app = applicationRepository.findById(applicationId);
         if (app == null) {
             throw new NotFoundException("Кандидатура не найдена: " + applicationId);
         }
-        Vacancy vacancy = requireVacancy(app.vacancyId);
-        ApplicationStatus from = DomainValidator.applicationStatus(app.status);
-        TransitionRules.transition(vacancy, from, to, actor, rejectionReason);
+        Vacancy vacancyPre = requireVacancy(app.vacancyId);
+        ApplicationStatus fromPre = DomainValidator.applicationStatus(app.status);
+        TransitionRules.transition(vacancyPre, fromPre, to, actor, rejectionReason);
 
         String roleValue = actor.role().value();
         String reason = to == ApplicationStatus.rejected ? rejectionReason : null;
 
+        // 2. Транзакция: блокируем вакансию (FOR UPDATE), перечитываем кандидатуру,
+        //    повторно проверяем переход и атомарно меняем статус условным UPDATE.
         runTransaction.accept(conn -> {
+            Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, app.vacancyId);
+            if (vacancy == null) {
+                throw new NotFoundException("Вакансия не найдена: " + app.vacancyId);
+            }
+            Application fresh = applicationRepository.findByIdForUpdate(conn, applicationId);
+            if (fresh == null) {
+                throw new NotFoundException("Кандидатура не найдена: " + applicationId);
+            }
+            ApplicationStatus from = DomainValidator.applicationStatus(fresh.status);
+            TransitionRules.transition(vacancy, from, to, actor, rejectionReason);
+
             int updated = applicationRepository.updateStatusIfCurrent(
                     conn, applicationId, from.name(), to.name());
             if (updated == 0) {

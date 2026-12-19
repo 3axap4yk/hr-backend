@@ -1,9 +1,11 @@
 package hr.backend.service.vacancy;
 
+import hr.backend.config.Transaction;
 import hr.backend.domain.Actor;
 import hr.backend.domain.Role;
 import hr.backend.domain.Vacancy;
 import hr.backend.domain.exception.BadRequestException;
+import hr.backend.domain.exception.ConflictException;
 import hr.backend.domain.exception.ForbiddenException;
 import hr.backend.domain.exception.NotFoundException;
 import hr.backend.domain.transition.TransitionRules;
@@ -88,20 +90,30 @@ public class VacancyService {
         return card;
     }
 
-    /** Закрывает вакансию: только рекрутер, нужна хотя бы одна кандидатура started. */
+    /**
+     * Закрывает вакансию: только рекрутер, нужна хотя бы одна кандидатура started.
+     * Вакансия читается под блокировкой (FOR UPDATE), чтобы параллельное предложение
+     * кандидата не создало запись на уже закрывающейся вакансии.
+     */
     public Map<String, Object> closeVacancy(Actor actor, long vacancyId) {
-        Vacancy vacancy = vacancyRepository.findById(vacancyId);
-        if (vacancy == null) {
-            throw new NotFoundException("Вакансия не найдена: " + vacancyId);
-        }
-        boolean hasStarted = vacancyRepository.hasStartedApplication(vacancyId);
-        TransitionRules.close(vacancy, actor, hasStarted);
-        vacancyRepository.updateStatus(vacancyId, "closed");
+        return Transaction.run(conn -> {
+            Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, vacancyId);
+            if (vacancy == null) {
+                throw new NotFoundException("Вакансия не найдена: " + vacancyId);
+            }
+            boolean hasStarted = vacancyRepository.hasStartedApplication(vacancyId);
+            TransitionRules.close(vacancy, actor, hasStarted);
 
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("vacancyId", vacancyId);
-        result.put("status", "closed");
-        return result;
+            int updated = vacancyRepository.updateStatusIfCurrent(conn, vacancyId, "open", "closed");
+            if (updated == 0) {
+                throw new ConflictException("Вакансия уже закрыта");
+            }
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("vacancyId", vacancyId);
+            result.put("status", "closed");
+            return result;
+        });
     }
 
     private void validate(Vacancy input) {
