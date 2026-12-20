@@ -1,4 +1,4 @@
-# API сервиса hr-backend
+﻿# API сервиса hr-backend
 
 Базовый адрес локально: `http://localhost:8080`. Формат тел запросов и ответов: JSON (`Content-Type: application/json`, кодировка UTF-8).
 
@@ -96,12 +96,12 @@
       "criteria": {
         "specialization": { "score": 1, "explanation": "Специализация совпадает: Java и Java" },
         "experience":     { "score": 1, "explanation": "Опыт 4 года, требуется 3 года" },
-        "salary":         { "score": 1, "explanation": "Ожидания 180000 не превышают бюджет 200000" } } },
+        "salary":         { "score": 1, "explanation": "Ожидания 180000.00 не превышают бюджет 200000.00" } } },
     { "candidateId": 3, "name": "Олег", "totalScore": 0,
       "criteria": {
         "specialization": { "score": 0, "explanation": "Специализации различаются: QA и Java" },
         "experience":     { "score": 0, "explanation": "Опыт 1 год, требуется 3 года" },
-        "salary":         { "score": 0, "explanation": "Ожидания 230000 превышают бюджет 200000" } } } ] }
+        "salary":         { "score": 0, "explanation": "Ожидания 230000.00 превышают бюджет 200000.00" } } } ] }
 ```
 Специализации сравниваются без учёта регистра и пробелов по краям.
 

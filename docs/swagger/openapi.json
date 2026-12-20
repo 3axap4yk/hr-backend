@@ -1,0 +1,831 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Bridge360 · API найма",
+    "version": "1.0-SNAPSHOT",
+    "description": "Начните с GET /health. Для тестовой базы используйте компании C1 и C2, вакансии 1 и 2, кандидатов 1–3. Роли имитируются заголовками. Для company укажите X-Company-Id. Запросы через Try it out работают с подключённой базой и могут менять данные."
+  },
+  "servers": [
+    {"url":"/","description":"Текущий сервер Swagger UI с прокси к Bridge360"},
+    {"url":"http://localhost:8080","description":"Прямой доступ для внешних клиентов"}
+  ],
+  "tags": [
+    {"name":"Сервис"},
+    {"name":"Вакансии"},
+    {"name":"Кандидаты"},
+    {"name":"Подбор"},
+    {"name":"Кандидатуры"},
+    {"name":"Чек-лист релокации"},
+    {"name":"Аналитика"}
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Сервис"],
+        "operationId": "health",
+        "summary": "Проверить доступность сервера",
+        "description": "Публичная проверка HTTP-сервера. Подключение к БД не проверяется.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/vacancies": {
+      "get": {
+        "tags": ["Вакансии"],
+        "operationId": "listVacancies",
+        "summary": "Получить вакансии",
+        "description": "Рекрутер видит все вакансии, компания только свои.",
+        "parameters": [{"$ref":"#/components/parameters/Role"},{"$ref":"#/components/parameters/CompanyIfNeeded"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Vacancy"}}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      },
+      "post": {
+        "tags": ["Вакансии"],
+        "operationId": "createVacancy",
+        "summary": "Создать вакансию",
+        "description": "Компания из заголовка становится владельцем. Начальный статус — open.",
+        "parameters": [{"$ref":"#/components/parameters/Company"},{"$ref":"#/components/parameters/CompanyId"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/VacancyInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Vacancy"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/vacancies/{id}": {
+      "get": {
+        "tags": ["Вакансии"],
+        "operationId": "getVacancy",
+        "summary": "Открыть карточку вакансии",
+        "description": "Включает кандидатуры с данными кандидатов. Доступно рекрутеру и владельцу.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Role"},
+          {"$ref":"#/components/parameters/CompanyIfNeeded"},
+          {"$ref":"#/components/parameters/VacancyId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/VacancyCard"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/vacancies/{id}/close": {
+      "post": {
+        "tags": ["Вакансии"],
+        "operationId": "closeVacancy",
+        "summary": "Закрыть вакансию",
+        "description": "После закрытия нельзя предлагать кандидатов и менять статусы кандидатур. Чек-лист остаётся доступным.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"},{"$ref":"#/components/parameters/VacancyId"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ClosedVacancy"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия уже закрыта или ещё никто не вышел на работу (started).",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/candidates": {
+      "get": {
+        "tags": ["Кандидаты"],
+        "operationId": "listCandidates",
+        "summary": "Получить список кандидатов",
+        "description": "Возвращает всех кандидатов.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Candidate"}}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      },
+      "post": {
+        "tags": ["Кандидаты"],
+        "operationId": "createCandidate",
+        "summary": "Добавить кандидата",
+        "description": "Укажите опыт в полных годах и положительное значение ожидаемой зарплаты.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CandidateInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Candidate"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/candidates/{id}": {
+      "get": {
+        "tags": ["Кандидаты"],
+        "operationId": "getCandidate",
+        "summary": "Открыть карточку кандидата",
+        "description": "Компания видит кандидата, если его предложили хотя бы на одну её вакансию.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Role"},
+          {"$ref":"#/components/parameters/CompanyIfNeeded"},
+          {"$ref":"#/components/parameters/CandidateId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Candidate"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/vacancies/{id}/matches": {
+      "get": {
+        "tags": ["Подбор"],
+        "operationId": "matchCandidates",
+        "summary": "Подобрать кандидатов",
+        "description": "По одному баллу за совпадение специализации, достаточный опыт и ожидания в пределах бюджета. Сначала идут кандидаты с большим баллом, при равенстве — с меньшим ID.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"},{"$ref":"#/components/parameters/VacancyId"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Matching"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия закрыта.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/vacancies/{id}/applications": {
+      "post": {
+        "tags": ["Кандидатуры"],
+        "operationId": "propose",
+        "summary": "Предложить кандидата на вакансию",
+        "description": "Передайте ID вакансии в пути и ID кандидата в теле. Для дальнейших действий сохраните applicationId.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"},{"$ref":"#/components/parameters/VacancyId"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ProposalInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Proposal"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия закрыта или этот кандидат уже предложен на неё.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/accept": {
+      "post": {
+        "tags": ["Кандидатуры"],
+        "operationId": "accept",
+        "summary": "Принять кандидатуру",
+        "description": "Компания-владелец переводит кандидатуру из proposed в accepted.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Company"},
+          {"$ref":"#/components/parameters/CompanyId"},
+          {"$ref":"#/components/parameters/ApplicationId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["applicationId","status"],
+                  "properties": {"applicationId":{"type":"integer","format":"int64"},"status":{"type":"string","enum":["accepted"]}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия закрыта или статус кандидатуры отличается от proposed.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/reject": {
+      "post": {
+        "tags": ["Кандидатуры"],
+        "operationId": "reject",
+        "summary": "Отклонить кандидатуру",
+        "description": "Компания-владелец переводит кандидатуру из proposed в rejected. Укажите непустую причину отказа.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Company"},
+          {"$ref":"#/components/parameters/CompanyId"},
+          {"$ref":"#/components/parameters/ApplicationId"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RejectionInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["applicationId","status"],
+                  "properties": {"applicationId":{"type":"integer","format":"int64"},"status":{"type":"string","enum":["rejected"]}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия закрыта или статус кандидатуры отличается от proposed.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/confirm-offer": {
+      "post": {
+        "tags": ["Кандидатуры"],
+        "operationId": "confirmOffer",
+        "summary": "Подтвердить офер",
+        "description": "Компания-владелец переводит кандидатуру из accepted в offer_confirmed. Создаются четыре пункта чек-листа.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Company"},
+          {"$ref":"#/components/parameters/CompanyId"},
+          {"$ref":"#/components/parameters/ApplicationId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["applicationId","status"],
+                  "properties": {
+                    "applicationId": {"type":"integer","format":"int64"},
+                    "status": {"type":"string","enum":["offer_confirmed"]}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия закрыта или статус кандидатуры отличается от accepted.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/start": {
+      "post": {
+        "tags": ["Кандидатуры"],
+        "operationId": "start",
+        "summary": "Зафиксировать выход на работу",
+        "description": "Рекрутер переводит кандидатуру из offer_confirmed в started. После выхода можно закрыть вакансию.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"},{"$ref":"#/components/parameters/ApplicationId"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["applicationId","status"],
+                  "properties": {"applicationId":{"type":"integer","format":"int64"},"status":{"type":"string","enum":["started"]}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Вакансия закрыта или статус кандидатуры отличается от offer_confirmed.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/history": {
+      "get": {
+        "tags": ["Кандидатуры"],
+        "operationId": "getHistory",
+        "summary": "Посмотреть историю статусов",
+        "description": "Доступно рекрутеру и владельцу вакансии. При создании fromStatus равен null. Причина заполняется при отказе.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Role"},
+          {"$ref":"#/components/parameters/CompanyIfNeeded"},
+          {"$ref":"#/components/parameters/ApplicationId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/HistoryEntry"}}}
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/vacancies/{id}/applications.csv": {
+      "get": {
+        "tags": ["Кандидатуры"],
+        "operationId": "exportApplications",
+        "summary": "Скачать кандидатуры в CSV",
+        "description": "Укажите ID вакансии. Файл доступен рекрутеру и компании-владельцу.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Role"},
+          {"$ref":"#/components/parameters/CompanyIfNeeded"},
+          {"$ref":"#/components/parameters/VacancyId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Файл CSV в UTF-8",
+            "headers": {
+              "Content-Disposition": {"schema":{"type":"string"},"example":"attachment; filename=\"vacancy-1-applications.csv\""}
+            },
+            "content": {
+              "text/csv": {
+                "schema": {"type":"string"},
+                "example": "applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status\n1,1,Иван,Java,4,180000,proposed\n"
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/checklist": {
+      "get": {
+        "tags": ["Чек-лист релокации"],
+        "operationId": "getChecklist",
+        "summary": "Получить чек-лист",
+        "description": "Используйте ID кандидатуры. Из ответа возьмите itemId для отметки пункта.",
+        "parameters": [{"$ref":"#/components/parameters/Recruiter"},{"$ref":"#/components/parameters/ApplicationId"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/ChecklistItem"}}}
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Чек-лист появится после подтверждения офера.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/applications/{id}/checklist/{itemId}/complete": {
+      "post": {
+        "tags": ["Чек-лист релокации"],
+        "operationId": "completeItem",
+        "summary": "Отметить пункт выполненным",
+        "description": "Повторный запрос возвращает тот же выполненный пункт. Доступно и после закрытия вакансии.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Recruiter"},
+          {"$ref":"#/components/parameters/ApplicationId"},
+          {"$ref":"#/components/parameters/ItemId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ChecklistItem"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "403": {"$ref":"#/components/responses/Error403"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "409": {
+            "description": "Чек-лист появится после подтверждения офера.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          },
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/analytics/summary": {
+      "get": {
+        "tags": ["Аналитика"],
+        "operationId": "getSummary",
+        "summary": "Получить сводку по статусам",
+        "description": "Рекрутер видит общие показатели, компания — данные по своим вакансиям.",
+        "parameters": [{"$ref":"#/components/parameters/Role"},{"$ref":"#/components/parameters/CompanyIfNeeded"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Summary"}}}
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    },
+    "/api/analytics/proposals-by-vacancy": {
+      "get": {
+        "tags": ["Аналитика"],
+        "operationId": "getProposalCounts",
+        "summary": "Посчитать предложения по вакансиям",
+        "description": "Для компании выборка ограничена её вакансиями.",
+        "parameters": [{"$ref":"#/components/parameters/Role"},{"$ref":"#/components/parameters/CompanyIfNeeded"}],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/ProposalCount"}}}
+            }
+          },
+          "400": {"$ref":"#/components/responses/Error400"},
+          "404": {"$ref":"#/components/responses/Error404"},
+          "500": {"$ref":"#/components/responses/Error500"}
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Recruiter": {
+        "name": "X-Role",
+        "in": "header",
+        "required": true,
+        "schema": {"type":"string","enum":["recruiter"]},
+        "example": "recruiter"
+      },
+      "Company": {
+        "name": "X-Role",
+        "in": "header",
+        "required": true,
+        "schema": {"type":"string","enum":["company"]},
+        "example": "company"
+      },
+      "Role": {
+        "name": "X-Role",
+        "in": "header",
+        "required": true,
+        "schema": {"type":"string","enum":["recruiter","company"]},
+        "example": "recruiter"
+      },
+      "CompanyId": {
+        "name": "X-Company-Id",
+        "in": "header",
+        "required": true,
+        "description": "Для company обязательно укажите существующую компанию. Для recruiter оставьте поле пустым.",
+        "schema": {"type":"string"},
+        "example": "C1"
+      },
+      "CompanyIfNeeded": {
+        "name": "X-Company-Id",
+        "in": "header",
+        "required": false,
+        "description": "Для company обязательно укажите существующую компанию. Для recruiter оставьте поле пустым.",
+        "schema": {"type":"string"}
+      },
+      "VacancyId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "ID вакансии",
+        "schema": {"type":"integer","format":"int64","example":1}
+      },
+      "CandidateId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "ID кандидата",
+        "schema": {"type":"integer","format":"int64","example":1}
+      },
+      "ApplicationId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "ID кандидатуры",
+        "schema": {"type":"integer","format":"int64","example":1}
+      },
+      "ItemId": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "description": "ID пункта из чек-листа этой кандидатуры",
+        "schema": {"type":"integer","format":"int64","example":1}
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Проверьте заголовки, формат идентификаторов и поля запроса.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":"Неизвестная роль: admin (допустимо recruiter или company)"}
+          }
+        }
+      },
+      "Error403": {
+        "description": "Роль или принадлежность данных не позволяют выполнить действие.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":"Вакансия принадлежит другой компании"}
+          }
+        }
+      },
+      "Error404": {
+        "description": "Компания или запрошенная запись не найдена.",
+        "content": {
+          "application/json": {"schema":{"$ref":"#/components/schemas/Error"},"example":{"error":"Компания не найдена: C9"}}
+        }
+      },
+      "Error409": {
+        "description": "Действие недоступно в текущем состоянии.",
+        "content": {
+          "application/json": {"schema":{"$ref":"#/components/schemas/Error"},"example":{"error":"Вакансия закрыта"}}
+        }
+      },
+      "Error500": {
+        "description": "Внутренняя ошибка сервера.",
+        "content": {
+          "application/json": {"schema":{"$ref":"#/components/schemas/Error"},"example":{"error":"Внутренняя ошибка сервера"}}
+        }
+      }
+    },
+    "schemas": {
+      "Health": {"type":"object","required":["status"],"properties":{"status":{"type":"string","enum":["ok"]}}},
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {"error":{"type":"string","example":"Не указан заголовок X-Role (recruiter или company)"}}
+      },
+      "VacancyInput": {
+        "type": "object",
+        "required": ["title","specialization","minExperienceYears","salaryBudgetMax"],
+        "properties": {
+          "title": {"type":"string","example":"Java-разработчик","pattern":"\\S"},
+          "specialization": {"type":"string","example":"Java","pattern":"\\S"},
+          "minExperienceYears": {"type":"integer","minimum":0,"example":3},
+          "salaryBudgetMax": {"type":"number","minimum":0,"exclusiveMinimum":true,"example":200000}
+        }
+      },
+      "CandidateInput": {
+        "type": "object",
+        "required": ["name","specialization","experienceYears","salaryExpectation"],
+        "properties": {
+          "name": {"type":"string","example":"Иван","pattern":"\\S"},
+          "specialization": {"type":"string","example":"Java","pattern":"\\S"},
+          "experienceYears": {"type":"integer","minimum":0,"example":4},
+          "salaryExpectation": {"type":"number","minimum":0,"exclusiveMinimum":true,"example":180000}
+        }
+      },
+      "Vacancy": {
+        "allOf": [
+          {"$ref":"#/components/schemas/VacancyInput"},
+          {
+            "type": "object",
+            "required": ["vacancyId","companyId","status"],
+            "properties": {
+              "vacancyId": {"type":"integer","format":"int64","example":1},
+              "companyId": {"type":"string","example":"C1"},
+              "status": {"type":"string","enum":["open","closed"]}
+            }
+          }
+        ]
+      },
+      "Candidate": {
+        "allOf": [
+          {"$ref":"#/components/schemas/CandidateInput"},
+          {
+            "type": "object",
+            "required": ["candidateId"],
+            "properties": {"candidateId":{"type":"integer","format":"int64","example":1}}
+          }
+        ]
+      },
+      "VacancyCard": {
+        "allOf": [
+          {"$ref":"#/components/schemas/Vacancy"},
+          {
+            "type": "object",
+            "required": ["applications"],
+            "properties": {
+              "applications": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["applicationId","status","candidate"],
+                  "properties": {
+                    "applicationId": {"type":"integer","format":"int64","example":1},
+                    "status": {"type":"string","enum":["proposed","accepted","rejected","offer_confirmed","started"]},
+                    "candidate": {"$ref":"#/components/schemas/Candidate"}
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ClosedVacancy": {
+        "type": "object",
+        "required": ["vacancyId","status"],
+        "properties": {
+          "vacancyId": {"type":"integer","format":"int64","example":1},
+          "status": {"type":"string","enum":["closed"]}
+        }
+      },
+      "Criterion": {
+        "type": "object",
+        "required": ["score","explanation"],
+        "properties": {
+          "score": {"type":"integer","minimum":0,"example":1,"maximum":1},
+          "explanation": {"type":"string","example":"Опыт 4 года, требуется 3 года"}
+        }
+      },
+      "Matching": {
+        "type": "object",
+        "required": ["vacancyId","matches"],
+        "properties": {
+          "vacancyId": {"type":"integer","format":"int64","example":1},
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["candidateId","name","totalScore","criteria"],
+              "properties": {
+                "candidateId": {"type":"integer","format":"int64","example":1},
+                "name": {"type":"string","example":"Иван","pattern":"\\S"},
+                "totalScore": {"type":"integer","minimum":0,"example":3,"maximum":3},
+                "criteria": {
+                  "type": "object",
+                  "required": ["specialization","experience","salary"],
+                  "properties": {
+                    "specialization": {"$ref":"#/components/schemas/Criterion"},
+                    "experience": {"$ref":"#/components/schemas/Criterion"},
+                    "salary": {"$ref":"#/components/schemas/Criterion"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProposalInput": {
+        "type": "object",
+        "required": ["candidateId"],
+        "properties": {"candidateId":{"type":"integer","format":"int64","example":1}}
+      },
+      "RejectionInput": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {"reason":{"type":"string","example":"Не подходит по опыту","pattern":"\\S"}}
+      },
+      "Proposal": {
+        "type": "object",
+        "required": ["applicationId","vacancyId","candidateId","status"],
+        "properties": {
+          "applicationId": {"type":"integer","format":"int64","example":1},
+          "vacancyId": {"type":"integer","format":"int64","example":1},
+          "candidateId": {"type":"integer","format":"int64","example":1},
+          "status": {"type":"string","enum":["proposed"]}
+        }
+      },
+      "HistoryEntry": {
+        "type": "object",
+        "required": ["fromStatus","toStatus","changedByRole","reason","changedAt"],
+        "properties": {
+          "fromStatus": {
+            "type": "string",
+            "enum": ["proposed","accepted","rejected","offer_confirmed","started",null],
+            "nullable": true
+          },
+          "toStatus": {"type":"string","enum":["proposed","accepted","rejected","offer_confirmed","started"]},
+          "changedByRole": {"type":"string","enum":["recruiter","company"]},
+          "reason": {"type":"string","example":"Не подходит по опыту","nullable":true},
+          "changedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "ChecklistItem": {
+        "type": "object",
+        "required": ["itemId","applicationId","itemName","completed"],
+        "properties": {
+          "itemId": {"type":"integer","format":"int64","example":1},
+          "applicationId": {"type":"integer","format":"int64","example":1},
+          "itemName": {"type":"string","example":"Переезд"},
+          "completed": {"type":"boolean"}
+        }
+      },
+      "Summary": {
+        "type": "object",
+        "required": ["vacancies","applications"],
+        "properties": {
+          "vacancies": {
+            "type": "object",
+            "required": ["open","closed"],
+            "properties": {
+              "open": {"type":"integer","minimum":0,"example":2},
+              "closed": {"type":"integer","minimum":0,"example":0}
+            }
+          },
+          "applications": {
+            "type": "object",
+            "required": ["proposed","accepted","rejected","offer_confirmed","started"],
+            "properties": {
+              "proposed": {"type":"integer","minimum":0,"example":0},
+              "accepted": {"type":"integer","minimum":0,"example":0},
+              "rejected": {"type":"integer","minimum":0,"example":0},
+              "offer_confirmed": {"type":"integer","minimum":0,"example":0},
+              "started": {"type":"integer","minimum":0,"example":0}
+            }
+          }
+        }
+      },
+      "ProposalCount": {
+        "type": "object",
+        "required": ["vacancyId","title","companyId","proposals"],
+        "properties": {
+          "vacancyId": {"type":"integer","format":"int64","example":1},
+          "title": {"type":"string","example":"Java-разработчик","pattern":"\\S"},
+          "companyId": {"type":"string","example":"C1"},
+          "proposals": {"type":"integer","minimum":0,"example":0}
+        }
+      }
+    }
+  }
+}

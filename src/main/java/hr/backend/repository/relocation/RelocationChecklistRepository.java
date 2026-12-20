@@ -56,16 +56,19 @@ public class RelocationChecklistRepository {
 
     /** Идемпотентно отмечает пункт выполненным. Повторный вызов не создаёт записей и не меняет результат. */
     public ChecklistItem markCompleted(Long applicationId, Long itemId) {
-        String sql = "UPDATE relocation_checklist_items SET completed = true WHERE application_id = ? AND item_id = ?";
+        String sql = "UPDATE relocation_checklist_items SET completed = true " +
+                "WHERE application_id = ? AND item_id = ? RETURNING *";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, applicationId);
             ps.setLong(2, itemId);
-            ps.executeUpdate();
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return mapRow(rs);
+            }
         } catch (SQLException e) {
             throw new RuntimeException("Ошибка отметки пункта", e);
         }
-        return findByApplicationAndItem(applicationId, itemId);
+        return null;
     }
 
     private ChecklistItem mapRow(ResultSet rs) throws SQLException {

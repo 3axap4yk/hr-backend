@@ -34,7 +34,7 @@ curl.exe -i http://localhost:8080/api/candidates -H "X-Role: recruiter"
 
 Ответ 200:
 
-{"candidateId":1,"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000.00},{"candidateId":2,"name":"Анна","specialization":"Java","experienceYears":1,"salaryExpectation":190000.00},{"candidateId":3,"name":"Олег","specialization":"QA","experienceYears":1,"salaryExpectation":230000.00}
+[{"candidateId":1,"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000.00},{"candidateId":2,"name":"Анна","specialization":"Java","experienceYears":1,"salaryExpectation":190000.00},{"candidateId":3,"name":"Олег","specialization":"QA","experienceYears":1,"salaryExpectation":230000.00}]
 
 GET /api/candidates/{id} — карточка кандидата
 Успешный запрос (recruiter)

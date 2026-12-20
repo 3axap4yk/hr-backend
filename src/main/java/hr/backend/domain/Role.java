@@ -2,6 +2,8 @@ package hr.backend.domain;
 
 import hr.backend.domain.exception.BadRequestException;
 
+import java.util.Locale;
+
 public enum Role {
     RECRUITER("recruiter"),
     COMPANY("company");
@@ -20,7 +22,7 @@ public enum Role {
         if (raw == null || raw.isBlank()) {
             throw new BadRequestException("Не указана роль (recruiter или company)");
         }
-        String v = raw.trim().toLowerCase();
+        String v = raw.trim().toLowerCase(Locale.ROOT);
         for (Role role : values()) {
             if (role.value.equals(v)) {
                 return role;

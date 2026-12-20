@@ -1,9 +1,11 @@
 package hr.backend.service.vacancy;
 
+import hr.backend.config.Transaction;
 import hr.backend.domain.Actor;
 import hr.backend.domain.Role;
 import hr.backend.domain.Vacancy;
 import hr.backend.domain.exception.BadRequestException;
+import hr.backend.domain.exception.ConflictException;
 import hr.backend.domain.exception.ForbiddenException;
 import hr.backend.domain.exception.NotFoundException;
 import hr.backend.domain.transition.TransitionRules;
@@ -15,12 +17,30 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class VacancyService {
 
-    private final VacancyRepository vacancyRepository = new VacancyRepository();
-    private final ApplicationRepository applicationRepository = new ApplicationRepository();
+    private final VacancyRepository vacancyRepository;
+    private final ApplicationRepository applicationRepository;
+    private final Function<Transaction.Work<Map<String, Object>>, Map<String, Object>> runTransaction;
+
+    public VacancyService() {
+        this(new VacancyRepository(), new ApplicationRepository(), Transaction::run);
+    }
+
+    VacancyService(VacancyRepository vacancyRepository, ApplicationRepository applicationRepository) {
+        this(vacancyRepository, applicationRepository, Transaction::run);
+    }
+
+    VacancyService(VacancyRepository vacancyRepository,
+                   ApplicationRepository applicationRepository,
+                   Function<Transaction.Work<Map<String, Object>>, Map<String, Object>> runTransaction) {
+        this.vacancyRepository = vacancyRepository;
+        this.applicationRepository = applicationRepository;
+        this.runTransaction = runTransaction;
+    }
 
     /** Создаёт вакансию от имени компании. Статус open и companyId ставит сервис, не клиент. */
     public Vacancy createVacancy(Actor actor, Vacancy input) {
@@ -88,26 +108,39 @@ public class VacancyService {
         return card;
     }
 
-    /** Закрывает вакансию: только рекрутер, нужна хотя бы одна кандидатура started. */
+    /**
+     * Закрывает вакансию: только рекрутер, нужна хотя бы одна кандидатура started.
+     * Вакансия читается под блокировкой (FOR UPDATE), чтобы параллельное предложение
+     * кандидата не создало запись на уже закрывающейся вакансии.
+     */
     public Map<String, Object> closeVacancy(Actor actor, long vacancyId) {
-        Vacancy vacancy = vacancyRepository.findById(vacancyId);
-        if (vacancy == null) {
-            throw new NotFoundException("Вакансия не найдена: " + vacancyId);
-        }
-        boolean hasStarted = vacancyRepository.hasStartedApplication(vacancyId);
-        TransitionRules.close(vacancy, actor, hasStarted);
-        vacancyRepository.updateStatus(vacancyId, "closed");
+        return runTransaction.apply(conn -> {
+            Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, vacancyId);
+            if (vacancy == null) {
+                throw new NotFoundException("Вакансия не найдена: " + vacancyId);
+            }
+            boolean hasStarted = vacancyRepository.hasStartedApplication(vacancyId);
+            TransitionRules.close(vacancy, actor, hasStarted);
 
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("vacancyId", vacancyId);
-        result.put("status", "closed");
-        return result;
+            int updated = vacancyRepository.updateStatusIfCurrent(conn, vacancyId, "open", "closed");
+            if (updated == 0) {
+                throw new ConflictException("Вакансия уже закрыта");
+            }
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("vacancyId", vacancyId);
+            result.put("status", "closed");
+            return result;
+        });
     }
 
     private void validate(Vacancy input) {
         if (input == null) {
             throw new BadRequestException("Пустое тело запроса");
         }
+        // Проверяем только поля, которые приходят от клиента.
+        // companyId и status выставляет сервис, поэтому DomainValidator.vacancy
+        // (который требует companyId) здесь не подходит целиком.
         if (input.title == null || input.title.isBlank()) {
             throw new BadRequestException("Поле title не должно быть пустым");
         }

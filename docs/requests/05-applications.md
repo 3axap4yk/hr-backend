@@ -146,7 +146,7 @@ curl.exe -i http://localhost:8080/api/applications/1/history -H "X-Role: recruit
 
 Ответ 200:
 
-{"fromStatus":null,"toStatus":"proposed","changedByRole":"recruiter","reason":null,"changedAt":"2026-12-17T13:45:00.123456Z"},{"fromStatus":"proposed","toStatus":"accepted","changedByRole":"company","reason":null,"changedAt":"2026-12-17T13:45:01.123456Z"},{"fromStatus":"accepted","toStatus":"offer_confirmed","changedByRole":"company","reason":null,"changedAt":"2026-12-17T13:45:02.123456Z"},{"fromStatus":"offer_confirmed","toStatus":"started","changedByRole":"recruiter","reason":null,"changedAt":"2026-12-17T13:45:03.123456Z"}
+[{"fromStatus":null,"toStatus":"proposed","changedByRole":"recruiter","reason":null,"changedAt":"2026-12-17T13:45:00.123456Z"},{"fromStatus":"proposed","toStatus":"accepted","changedByRole":"company","reason":null,"changedAt":"2026-12-17T13:45:01.123456Z"},{"fromStatus":"accepted","toStatus":"offer_confirmed","changedByRole":"company","reason":null,"changedAt":"2026-12-17T13:45:02.123456Z"},{"fromStatus":"offer_confirmed","toStatus":"started","changedByRole":"recruiter","reason":null,"changedAt":"2026-12-17T13:45:03.123456Z"}]
 
 Ошибки
 403 — чужая компания:
@@ -164,4 +164,3 @@ curl.exe -i http://localhost:8080/api/applications/999/history -H "X-Role: recru
 Ответ 404:
 
 {"error":"Кандидатура не найдена: 999"}
-
