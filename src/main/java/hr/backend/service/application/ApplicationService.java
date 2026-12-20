@@ -17,6 +17,7 @@ import hr.backend.repository.vacancy.VacancyRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class ApplicationService {
 
@@ -25,6 +26,7 @@ public class ApplicationService {
     private final RelocationChecklistRepository checklistRepository;
     private final VacancyRepository vacancyRepository;
     private final CandidateRepository candidateRepository;
+    private final Consumer<Transaction.Work<Void>> runTransaction;
 
     public ApplicationService() {
         this(new ApplicationRepository(), new ApplicationHistoryRepository(),
@@ -36,6 +38,17 @@ public class ApplicationService {
                        RelocationChecklistRepository checklistRepository,
                        VacancyRepository vacancyRepository,
                        CandidateRepository candidateRepository) {
+        this(applicationRepository, historyRepository, checklistRepository, vacancyRepository,
+                candidateRepository, Transaction::run);
+    }
+
+    ApplicationService(ApplicationRepository applicationRepository,
+                       ApplicationHistoryRepository historyRepository,
+                       RelocationChecklistRepository checklistRepository,
+                       VacancyRepository vacancyRepository,
+                       CandidateRepository candidateRepository,
+                       Consumer<Transaction.Work<Void>> runTransaction) {
+        this.runTransaction = runTransaction;
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
         this.checklistRepository = checklistRepository;
@@ -48,20 +61,29 @@ public class ApplicationService {
         if (candidateId == null) {
             throw new BadRequestException("Не указан candidateId");
         }
-        Vacancy vacancy = requireVacancy(vacancyId);
+        // Быстрая проверка до транзакции (для 400/403/404 без открытия транзакции).
+        Vacancy vacancyPre = requireVacancy(vacancyId);
         Candidate candidate = candidateRepository.findById(candidateId);
         if (candidate == null) {
             throw new NotFoundException("Кандидат не найден: " + candidateId);
         }
-        boolean pairExists = applicationRepository.existsByVacancyAndCandidate(vacancyId, candidateId);
-        TransitionRules.propose(vacancy, actor, pairExists);
+        boolean pairExistsPre = applicationRepository.existsByVacancyAndCandidate(vacancyId, candidateId);
+        TransitionRules.propose(vacancyPre, actor, pairExistsPre);
 
         Application app = new Application();
         app.vacancyId = vacancyId;
         app.candidateId = candidateId;
         app.status = ApplicationStatus.proposed.name();
 
-        Transaction.run(conn -> {
+        // Внутри транзакции — повторная проверка под локом вакансии (защита от гонки с close).
+        runTransaction.accept(conn -> {
+            Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, vacancyId);
+            if (vacancy == null) {
+                throw new NotFoundException("Вакансия не найдена: " + vacancyId);
+            }
+            boolean pairExists = applicationRepository.existsByVacancyAndCandidate(vacancyId, candidateId);
+            TransitionRules.propose(vacancy, actor, pairExists);
+
             applicationRepository.save(conn, app);
             historyRepository.save(conn, app.applicationId, null, "proposed", "recruiter", null);
             return null;
@@ -97,18 +119,32 @@ public class ApplicationService {
 
     private Map<String, Object> transition(Actor actor, long applicationId,
                                            ApplicationStatus to, String rejectionReason) {
+        // 1. Быстрая проверка до транзакции: NotFound/Forbidden/Conflict по ролям и статусам.
         Application app = applicationRepository.findById(applicationId);
         if (app == null) {
             throw new NotFoundException("Кандидатура не найдена: " + applicationId);
         }
-        Vacancy vacancy = requireVacancy(app.vacancyId);
-        ApplicationStatus from = DomainValidator.applicationStatus(app.status);
-        TransitionRules.transition(vacancy, from, to, actor, rejectionReason);
+        Vacancy vacancyPre = requireVacancy(app.vacancyId);
+        ApplicationStatus fromPre = DomainValidator.applicationStatus(app.status);
+        TransitionRules.transition(vacancyPre, fromPre, to, actor, rejectionReason);
 
         String roleValue = actor.role().value();
         String reason = to == ApplicationStatus.rejected ? rejectionReason : null;
 
-        Transaction.run(conn -> {
+        // 2. Транзакция: блокируем вакансию (FOR UPDATE), перечитываем кандидатуру,
+        //    повторно проверяем переход и атомарно меняем статус условным UPDATE.
+        runTransaction.accept(conn -> {
+            Vacancy vacancy = vacancyRepository.findByIdForUpdate(conn, app.vacancyId);
+            if (vacancy == null) {
+                throw new NotFoundException("Вакансия не найдена: " + app.vacancyId);
+            }
+            Application fresh = applicationRepository.findByIdForUpdate(conn, applicationId);
+            if (fresh == null) {
+                throw new NotFoundException("Кандидатура не найдена: " + applicationId);
+            }
+            ApplicationStatus from = DomainValidator.applicationStatus(fresh.status);
+            TransitionRules.transition(vacancy, from, to, actor, rejectionReason);
+
             int updated = applicationRepository.updateStatusIfCurrent(
                     conn, applicationId, from.name(), to.name());
             if (updated == 0) {
@@ -157,15 +193,18 @@ public class ApplicationService {
     public ChecklistItem completeChecklistItem(Actor actor, long applicationId, long itemId) {
         actor.requireRole(Role.RECRUITER);
         requireApplication(applicationId);
-        List<ChecklistItem> items = checklistRepository.findByApplicationId(applicationId);
-        if (items.isEmpty()) {
+        if (checklistRepository.findByApplicationId(applicationId).isEmpty()) {
             throw new ConflictException("Чек-лист ещё не создан (нужен подтверждённый офер)");
         }
-        boolean belongs = items.stream().anyMatch(i -> i.itemId != null && i.itemId == itemId);
-        if (!belongs) {
+        ChecklistItem item = checklistRepository.findByApplicationAndItem(applicationId, itemId);
+        if (item == null) {
             throw new NotFoundException("Пункт чек-листа не найден у этой кандидатуры: " + itemId);
         }
-        return checklistRepository.markCompleted(applicationId, itemId);
+        ChecklistItem updated = checklistRepository.markCompleted(applicationId, itemId);
+        if (updated == null) {
+            throw new NotFoundException("Пункт чек-листа не найден у этой кандидатуры: " + itemId);
+        }
+        return updated;
     }
 
     /**

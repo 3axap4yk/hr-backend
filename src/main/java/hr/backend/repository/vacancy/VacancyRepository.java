@@ -39,6 +39,25 @@ public class VacancyRepository {
         return null;
     }
 
+    /**
+     * Читает вакансию с блокировкой строки (SELECT ... FOR UPDATE) до конца транзакции.
+     * Пока транзакция держит лок, параллельный close/propose будет ждать её завершения.
+     * Если conn == null (используется в подставных репозиториях в тестах) — откатывается к findById.
+     */
+    public Vacancy findByIdForUpdate(Connection conn, Long id) throws SQLException {
+        if (conn == null) {
+            return findById(id);
+        }
+        String sql = "SELECT * FROM vacancies WHERE vacancy_id = ? FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return mapRow(rs);
+            }
+        }
+        return null;
+    }
+
     public void save(Vacancy v) {
         String sql = "INSERT INTO vacancies (company_id, title, specialization, min_experience_years, salary_budget_max, status) " +
                 "VALUES (?, ?, ?, ?, ?, ?) RETURNING vacancy_id";
@@ -68,6 +87,20 @@ public class VacancyRepository {
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Ошибка смены статуса вакансии", e);
+        }
+    }
+
+    /**
+     * Меняет статус вакансии, только если сейчас он равен expectedStatus.
+     * Возвращает число изменённых строк: 0 значит, статус уже другой (гонка или повторное закрытие).
+     */
+    public int updateStatusIfCurrent(Connection conn, Long vacancyId, String expectedStatus, String newStatus) throws SQLException {
+        String sql = "UPDATE vacancies SET status = ? WHERE vacancy_id = ? AND status = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newStatus);
+            ps.setLong(2, vacancyId);
+            ps.setString(3, expectedStatus);
+            return ps.executeUpdate();
         }
     }
 

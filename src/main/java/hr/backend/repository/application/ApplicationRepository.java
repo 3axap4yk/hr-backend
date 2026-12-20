@@ -25,6 +25,24 @@ public class ApplicationRepository {
         return null;
     }
 
+    /**
+     * Читает кандидатуру с блокировкой строки (SELECT ... FOR UPDATE).
+     * Если conn == null (подставной репозиторий в тестах) — откатывается к findById.
+     */
+    public Application findByIdForUpdate(Connection conn, Long id) throws SQLException {
+        if (conn == null) {
+            return findById(id);
+        }
+        String sql = "SELECT * FROM applications WHERE application_id = ? FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return mapRow(rs);
+            }
+        }
+        return null;
+    }
+
     public List<Application> findByVacancyId(Long vacancyId) {
         List<Application> list = new ArrayList<>();
         String sql = "SELECT * FROM applications WHERE vacancy_id = ? ORDER BY application_id";
