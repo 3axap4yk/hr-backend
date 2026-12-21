@@ -1,9 +1,19 @@
-GET /health
+# Проверка работы сервиса
+
+## `GET /health`
+
 Проверка работы сервиса. Заголовки не нужны.
 
-Успешный запрос
-curl.exe -i http://localhost:8080/health
+### Успешный запрос
 
-Ответ 200:
+```bash
+curl -i http://localhost:8080/health
+```
 
-{"status":"ok"}
+**Ответ `200`**
+
+```json
+{
+  "status": "ok"
+}
+```

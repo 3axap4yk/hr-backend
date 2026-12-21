@@ -1,48 +1,119 @@
-Чек-лист релокации
-GET /api/applications/{id}/checklist
-Роль: recruiter. Если чек-листа нет — 409.
+# Чек-лист релокации
 
-Успешный запрос
-(выполнить после confirm-offer)
+Подставляйте фактические `applicationId` и `itemId` из ответов API. В примерах кандидатуре `1` подтверждён офер, а кандидатура `2` существует и ещё без чек-листа.
 
-curl.exe -i http://localhost:8080/api/applications/1/checklist -H "X-Role: recruiter"
+## `GET /api/applications/{id}/checklist`
 
-Ответ 200:
+Роль — `recruiter`. Если чек-листа нет — 409.
 
-[{"itemId":1,"applicationId":1,"itemName":"разрешение на работу","completed":false},{"itemId":2,"applicationId":1,"itemName":"виза","completed":false},{"itemId":3,"applicationId":1,"itemName":"жильё","completed":false},{"itemId":4,"applicationId":1,"itemName":"первичное обустройство","completed":false}]
+### Успешный запрос
 
-Ошибки
-409 — чек-листа нет:
+Выполните после подтверждения офера.
 
-curl.exe -i http://localhost:8080/api/applications/999/checklist -H "X-Role: recruiter"
+```bash
+curl -i http://localhost:8080/api/applications/1/checklist \
+  -H "X-Role: recruiter"
+```
 
-Ответ 409:
+**Ответ `200`**
 
-{"error":"Чек-лист ещё не создан (нужен подтверждённый офер)"}
+```json
+[
+  {
+    "itemId": 1,
+    "applicationId": 1,
+    "itemName": "разрешение на работу",
+    "completed": false
+  },
+  {
+    "itemId": 2,
+    "applicationId": 1,
+    "itemName": "виза",
+    "completed": false
+  },
+  {
+    "itemId": 3,
+    "applicationId": 1,
+    "itemName": "жильё",
+    "completed": false
+  },
+  {
+    "itemId": 4,
+    "applicationId": 1,
+    "itemName": "первичное обустройство",
+    "completed": false
+  }
+]
+```
 
-403 — роль company:
+### Ошибки
 
-curl.exe -i http://localhost:8080/api/applications/1/checklist -H "X-Role: company" -H "X-Company-Id: C1"
+#### 409 — чек-листа нет
 
-Ответ 403:
+```bash
+curl -i http://localhost:8080/api/applications/2/checklist \
+  -H "X-Role: recruiter"
+```
 
-{"error":"Действие доступно только роли recruiter"}
+**Ответ `409`**
 
-POST /api/applications/{id}/checklist/{itemId}/complete
-Роль: recruiter. Идемпотентно.
+```json
+{
+  "error": "Чек-лист ещё не создан (нужен подтверждённый офер)"
+}
+```
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/applications/1/checklist/1/complete -H "X-Role: recruiter"
+#### 403 — роль company
 
-Ответ 200:
+```bash
+curl -i http://localhost:8080/api/applications/1/checklist \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-{"itemId":1,"applicationId":1,"itemName":"разрешение на работу","completed":true}
+**Ответ `403`**
 
-Ошибки
-404 — чужой пункт:
+```json
+{
+  "error": "Действие доступно только роли recruiter"
+}
+```
 
-curl.exe -i -X POST http://localhost:8080/api/applications/1/checklist/999999/complete -H "X-Role: recruiter"
+## `POST /api/applications/{id}/checklist/{itemId}/complete`
 
-Ответ 404:
+Роль — `recruiter`. Повторная отметка возвращает тот же пункт.
 
-{"error":"Пункт чек-листа не найден у этой кандидатуры: 999999"}
+### Успешный запрос
+
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/checklist/1/complete \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `200`**
+
+```json
+{
+  "itemId": 1,
+  "applicationId": 1,
+  "itemName": "разрешение на работу",
+  "completed": true
+}
+```
+
+### Ошибки
+
+#### 404 — пункт отсутствует у кандидатуры
+
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/checklist/999999/complete \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `404`**
+
+```json
+{
+  "error": "Пункт чек-листа не найден у этой кандидатуры: 999999"
+}
+```

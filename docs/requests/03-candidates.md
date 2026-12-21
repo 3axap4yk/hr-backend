@@ -1,62 +1,158 @@
-Кандидаты
-POST /api/candidates — создать кандидата
-Роль: recruiter.
+# Кандидаты
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/candidates -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000}"
+На свежей базе уже есть кандидаты `1`, `2` и `3`. Пример списка приведён до создания новой карточки.
 
-Ответ 201:
+## `POST /api/candidates` — создать кандидата
 
-{"candidateId":4,"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000.00}
+Роль — `recruiter`.
 
-Ошибки
-400 — пустое имя:
+### Успешный запрос
 
-curl.exe -i -X POST http://localhost:8080/api/candidates -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{"name":"","specialization":"Java","experienceYears":4,"salaryExpectation":180000}"
+```bash
+curl -i -X POST http://localhost:8080/api/candidates \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000}'
+```
 
-Ответ 400:
+**Ответ `201`**
 
-{"error":"Имя кандидата: обязательное поле, не должно быть пустым"}
+```json
+{
+  "candidateId": 4,
+  "name": "Иван",
+  "specialization": "Java",
+  "experienceYears": 4,
+  "salaryExpectation": 180000
+}
+```
 
-403 — роль company:
+### Ошибки
 
-curl.exe -i -X POST http://localhost:8080/api/candidates -H "X-Role: company" -H "X-Company-Id: C1" -H "Content-Type: application/json" -d "{"name":"X","specialization":"Java","experienceYears":1,"salaryExpectation":100000}"
+#### 400 — пустое имя
 
-Ответ 403:
+```bash
+curl -i -X POST http://localhost:8080/api/candidates \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"","specialization":"Java","experienceYears":4,"salaryExpectation":180000}'
+```
 
-{"error":"Действие доступно только роли recruiter"}
+**Ответ `400`**
 
-GET /api/candidates — список кандидатов
-Роль: recruiter.
+```json
+{
+  "error": "Имя кандидата: обязательное поле, не должно быть пустым"
+}
+```
 
-Успешный запрос
-curl.exe -i http://localhost:8080/api/candidates -H "X-Role: recruiter"
+#### 403 — роль company
 
-Ответ 200:
+```bash
+curl -i -X POST http://localhost:8080/api/candidates \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"X","specialization":"Java","experienceYears":1,"salaryExpectation":100000}'
+```
 
-[{"candidateId":1,"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000.00},{"candidateId":2,"name":"Анна","specialization":"Java","experienceYears":1,"salaryExpectation":190000.00},{"candidateId":3,"name":"Олег","specialization":"QA","experienceYears":1,"salaryExpectation":230000.00}]
+**Ответ `403`**
 
-GET /api/candidates/{id} — карточка кандидата
-Успешный запрос (recruiter)
-curl.exe -i http://localhost:8080/api/candidates/1 -H "X-Role: recruiter"
+```json
+{
+  "error": "Действие доступно только роли recruiter"
+}
+```
 
-Ответ 200:
+## `GET /api/candidates` — список кандидатов
 
-{"candidateId":1,"name":"Иван","specialization":"Java","experienceYears":4,"salaryExpectation":180000.00}
+Роль — `recruiter`.
 
-Ошибки
-403 — company, кандидат не предложен:
+### Успешный запрос
 
-curl.exe -i http://localhost:8080/api/candidates/1 -H "X-Role: company" -H "X-Company-Id: C1"
+```bash
+curl -i http://localhost:8080/api/candidates \
+  -H "X-Role: recruiter"
+```
 
-Ответ 403:
+**Ответ `200`**
 
-{"error":"Кандидат не предложен на вакансии вашей компании"}
+```json
+[
+  {
+    "candidateId": 1,
+    "name": "Иван",
+    "specialization": "Java",
+    "experienceYears": 4,
+    "salaryExpectation": 180000
+  },
+  {
+    "candidateId": 2,
+    "name": "Анна",
+    "specialization": "Java",
+    "experienceYears": 1,
+    "salaryExpectation": 190000
+  },
+  {
+    "candidateId": 3,
+    "name": "Олег",
+    "specialization": "QA",
+    "experienceYears": 1,
+    "salaryExpectation": 230000
+  }
+]
+```
 
-404 — неизвестный кандидат:
+## `GET /api/candidates/{id}` — карточка кандидата
 
-curl.exe -i http://localhost:8080/api/candidates/999 -H "X-Role: recruiter"
+### Успешный запрос (recruiter)
 
-Ответ 404:
+```bash
+curl -i http://localhost:8080/api/candidates/1 \
+  -H "X-Role: recruiter"
+```
 
-{"error":"Кандидат не найден: 999"}
+**Ответ `200`**
+
+```json
+{
+  "candidateId": 1,
+  "name": "Иван",
+  "specialization": "Java",
+  "experienceYears": 4,
+  "salaryExpectation": 180000
+}
+```
+
+### Ошибки
+
+#### 403 — company, кандидат не предложен
+
+```bash
+curl -i http://localhost:8080/api/candidates/1 \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
+
+**Ответ `403`**
+
+```json
+{
+  "error": "Кандидат не предложен на вакансии вашей компании"
+}
+```
+
+#### 404 — неизвестный кандидат
+
+```bash
+curl -i http://localhost:8080/api/candidates/999 \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `404`**
+
+```json
+{
+  "error": "Кандидат не найден: 999"
+}
+```
