@@ -1,108 +1,250 @@
-Вакансии
-POST /api/vacancies — создать вакансию
-Роль: company.
+# Вакансии
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/vacancies -H "X-Role: company" -H "X-Company-Id: C1" -H "Content-Type: application/json" -d "{"title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000}"
+На свежей базе вакансии `1` и `2` уже существуют. Пример списка приведён до создания новой вакансии.
 
-Ответ 201:
+## `POST /api/vacancies` — создать вакансию
 
-{"vacancyId":3,"companyId":"C1","title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000.00,"status":"open"}
+Роль — `company`.
 
-Ошибки
-400 — пустой title:
+### Успешный запрос
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies -H "X-Role: company" -H "X-Company-Id: C1" -H "Content-Type: application/json" -d "{"title":"","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000}"
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000}'
+```
 
-Ответ 400:
+**Ответ `201`**
 
-{"error":"Поле title не должно быть пустым"}
+```json
+{
+  "vacancyId": 3,
+  "companyId": "C1",
+  "title": "Java-разработчик",
+  "specialization": "Java",
+  "minExperienceYears": 3,
+  "salaryBudgetMax": 200000,
+  "status": "open"
+}
+```
 
-403 — роль recruiter:
+### Ошибки
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{"title":"X","specialization":"Java","minExperienceYears":1,"salaryBudgetMax":100000}"
+#### 400 — пустой title
 
-Ответ 403:
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000}'
+```
 
-{"error":"Действие доступно только роли company"}
+**Ответ `400`**
 
-GET /api/vacancies — список вакансий
-Роль: recruiter — все, company — только свои.
+```json
+{
+  "error": "Поле title не должно быть пустым"
+}
+```
 
-Успешный запрос (recruiter)
-curl.exe -i http://localhost:8080/api/vacancies -H "X-Role: recruiter"
+#### 403 — роль recruiter
 
-Ответ 200:
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"X","specialization":"Java","minExperienceYears":1,"salaryBudgetMax":100000}'
+```
 
-[{"vacancyId":1,"companyId":"C1","title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000.00,"status":"open"},{"vacancyId":2,"companyId":"C2","title":"QA-инженер","specialization":"QA","minExperienceYears":2,"salaryBudgetMax":150000.00,"status":"open"}]
+**Ответ `403`**
 
-Ошибки
-400 — без X-Role:
+```json
+{
+  "error": "Действие доступно только роли company"
+}
+```
 
-curl.exe -i http://localhost:8080/api/vacancies
+## `GET /api/vacancies` — список вакансий
 
-Ответ 400:
+Роль — `recruiter` — все, `company` — только свои.
 
-{"error":"Не указан заголовок X-Role (recruiter или company)"}
+### Успешный запрос (recruiter)
 
-404 — неизвестная компания:
+```bash
+curl -i http://localhost:8080/api/vacancies \
+  -H "X-Role: recruiter"
+```
 
-curl.exe -i http://localhost:8080/api/vacancies -H "X-Role: company" -H "X-Company-Id: C999"
+**Ответ `200`**
 
-Ответ 404:
+```json
+[
+  {
+    "vacancyId": 1,
+    "companyId": "C1",
+    "title": "Java-разработчик",
+    "specialization": "Java",
+    "minExperienceYears": 3,
+    "salaryBudgetMax": 200000,
+    "status": "open"
+  },
+  {
+    "vacancyId": 2,
+    "companyId": "C2",
+    "title": "QA-инженер",
+    "specialization": "QA",
+    "minExperienceYears": 2,
+    "salaryBudgetMax": 150000,
+    "status": "open"
+  }
+]
+```
 
-{"error":"Компания не найдена: C999"}
+### Ошибки
 
-GET /api/vacancies/{id} — карточка вакансии
-Успешный запрос
-curl.exe -i http://localhost:8080/api/vacancies/1 -H "X-Role: recruiter"
+#### 400 — без X-Role
 
-Ответ 200:
+```bash
+curl -i http://localhost:8080/api/vacancies
+```
 
-{"vacancyId":1,"companyId":"C1","title":"Java-разработчик","specialization":"Java","minExperienceYears":3,"salaryBudgetMax":200000.00,"status":"open","applications":[]}
+**Ответ `400`**
 
-Ошибки
-403 — чужая вакансия для company:
+```json
+{
+  "error": "Не указан заголовок X-Role (recruiter или company)"
+}
+```
 
-curl.exe -i http://localhost:8080/api/vacancies/1 -H "X-Role: company" -H "X-Company-Id: C2"
+#### 404 — неизвестная компания
 
-Ответ 403:
+```bash
+curl -i http://localhost:8080/api/vacancies \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C999"
+```
 
-{"error":"Вакансия принадлежит другой компании"}
+**Ответ `404`**
 
-404 — неизвестная вакансия:
+```json
+{
+  "error": "Компания не найдена: C999"
+}
+```
 
-curl.exe -i http://localhost:8080/api/vacancies/999 -H "X-Role: recruiter"
+## `GET /api/vacancies/{id}` — карточка вакансии
 
-Ответ 404:
+### Успешный запрос
 
-{"error":"Вакансия не найдена: 999"}
+```bash
+curl -i http://localhost:8080/api/vacancies/1 \
+  -H "X-Role: recruiter"
+```
 
-POST /api/vacancies/{id}/close — закрыть вакансию
-Роль: recruiter. Нужна хотя бы одна кандидатура started.
+**Ответ `200`**
 
-Успешный запрос
-(выполнить после того, как у V1 есть started-кандидатура — см. 05-applications.md)
+```json
+{
+  "vacancyId": 1,
+  "companyId": "C1",
+  "title": "Java-разработчик",
+  "specialization": "Java",
+  "minExperienceYears": 3,
+  "salaryBudgetMax": 200000,
+  "status": "open",
+  "applications": []
+}
+```
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/close -H "X-Role: recruiter"
+### Ошибки
 
-Ответ 200:
+#### 403 — чужая вакансия для company
 
-{"vacancyId":1,"status":"closed"}
+```bash
+curl -i http://localhost:8080/api/vacancies/1 \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C2"
+```
 
-Ошибки
-409 — нет started:
+**Ответ `403`**
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/close -H "X-Role: recruiter"
+```json
+{
+  "error": "Вакансия принадлежит другой компании"
+}
+```
 
-Ответ 409:
+#### 404 — неизвестная вакансия
 
-{"error":"Закрытие требует хотя бы одной кандидатуры со статусом started"}
+```bash
+curl -i http://localhost:8080/api/vacancies/999 \
+  -H "X-Role: recruiter"
+```
 
-403 — роль company:
+**Ответ `404`**
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/close -H "X-Role: company" -H "X-Company-Id: C1"
+```json
+{
+  "error": "Вакансия не найдена: 999"
+}
+```
 
-Ответ 403:
+## `POST /api/vacancies/{id}/close` — закрыть вакансию
 
-{"error":"Действие доступно только роли recruiter"}
+Роль — `recruiter`. Нужна хотя бы одна кандидатура `started`.
+
+### Успешный запрос
+
+Выполните после того, как кандидатура по вакансии `1` получит статус `started`. См. [примеры для кандидатур](05-applications.md).
+
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/close \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `200`**
+
+```json
+{
+  "vacancyId": 1,
+  "status": "closed"
+}
+```
+
+### Ошибки
+
+#### 409 — нет кандидатуры в статусе `started`
+
+Выполните до регистрации первого выхода на работу по вакансии `1`.
+
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/close \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `409`**
+
+```json
+{
+  "error": "Закрытие требует хотя бы одной кандидатуры со статусом started"
+}
+```
+
+#### 403 — роль company
+
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/close \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
+
+**Ответ `403`**
+
+```json
+{
+  "error": "Действие доступно только роли recruiter"
+}
+```

@@ -1,44 +1,121 @@
-Аналитика
-GET /api/analytics/summary
-Роль: recruiter — все данные, company — только свои.
+# Аналитика
 
-Успешный запрос (recruiter)
-curl.exe -i http://localhost:8080/api/analytics/summary -H "X-Role: recruiter"
+Ответы показывают состояние свежей базы после одного предложения на вакансию `1`. Позднее числа будут отражать ваши действия.
 
-Ответ 200:
+## `GET /api/analytics/summary`
 
-{"vacancies":{"open":2,"closed":0},"applications":{"proposed":1,"accepted":0,"rejected":0,"offer_confirmed":0,"started":0}}
+Роль — `recruiter` — все данные, `company` — только свои.
 
-Успешный запрос (company)
-curl.exe -i http://localhost:8080/api/analytics/summary -H "X-Role: company" -H "X-Company-Id: C1"
+### Успешный запрос (recruiter)
 
-Ответ 200:
+```bash
+curl -i http://localhost:8080/api/analytics/summary \
+  -H "X-Role: recruiter"
+```
 
-{"vacancies":{"open":1,"closed":0},"applications":{"proposed":1,"accepted":0,"rejected":0,"offer_confirmed":0,"started":0}}
+**Ответ `200`**
 
-Ошибки
-400 — без X-Company-Id для company:
+```json
+{
+  "vacancies": {
+    "open": 2,
+    "closed": 0
+  },
+  "applications": {
+    "proposed": 1,
+    "accepted": 0,
+    "rejected": 0,
+    "offer_confirmed": 0,
+    "started": 0
+  }
+}
+```
 
-curl.exe -i http://localhost:8080/api/analytics/summary -H "X-Role: company"
+### Успешный запрос (company)
 
-Ответ 400:
+```bash
+curl -i http://localhost:8080/api/analytics/summary \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-{"error":"Для роли company нужен заголовок X-Company-Id"}
+**Ответ `200`**
 
-404 — неизвестная компания:
+```json
+{
+  "vacancies": {
+    "open": 1,
+    "closed": 0
+  },
+  "applications": {
+    "proposed": 1,
+    "accepted": 0,
+    "rejected": 0,
+    "offer_confirmed": 0,
+    "started": 0
+  }
+}
+```
 
-curl.exe -i http://localhost:8080/api/analytics/summary -H "X-Role: company" -H "X-Company-Id: C999"
+### Ошибки
 
-Ответ 404:
+#### 400 — без X-Company-Id для company
 
-{"error":"Компания не найдена: C999"}
+```bash
+curl -i http://localhost:8080/api/analytics/summary \
+  -H "X-Role: company"
+```
 
-GET /api/analytics/proposals-by-vacancy
-Роль: recruiter — все вакансии, company — только свои.
+**Ответ `400`**
 
-Успешный запрос (recruiter)
-curl.exe -i http://localhost:8080/api/analytics/proposals-by-vacancy -H "X-Role: recruiter"
+```json
+{
+  "error": "Для роли company нужен заголовок X-Company-Id"
+}
+```
 
-Ответ 200:
+#### 404 — неизвестная компания
 
-[{"vacancyId":1,"title":"Java-разработчик","companyId":"C1","proposals":1},{"vacancyId":2,"title":"QA-инженер","companyId":"C2","proposals":0}]
+```bash
+curl -i http://localhost:8080/api/analytics/summary \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C999"
+```
+
+**Ответ `404`**
+
+```json
+{
+  "error": "Компания не найдена: C999"
+}
+```
+
+## `GET /api/analytics/proposals-by-vacancy`
+
+Роль — `recruiter` — все вакансии, `company` — только свои.
+
+### Успешный запрос (recruiter)
+
+```bash
+curl -i http://localhost:8080/api/analytics/proposals-by-vacancy \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `200`**
+
+```json
+[
+  {
+    "vacancyId": 1,
+    "title": "Java-разработчик",
+    "companyId": "C1",
+    "proposals": 1
+  },
+  {
+    "vacancyId": 2,
+    "title": "QA-инженер",
+    "companyId": "C2",
+    "proposals": 0
+  }
+]
+```

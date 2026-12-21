@@ -1,28 +1,54 @@
-Дополнительно: CSV-выгрузка
-GET /api/vacancies/{id}/applications.csv
-Роль: recruiter — любую вакансию, company — только свою.
+# Дополнительная выгрузка в CSV
 
-Успешный запрос
-curl.exe -i http://localhost:8080/api/vacancies/1/applications.csv -H "X-Role: recruiter"
+Пример ответа приведён для открытой вакансии `1` после первого предложения и до изменения статуса кандидатуры.
 
-Ответ 200, Content-Type: text/csv; charset=utf-8:
+## `GET /api/vacancies/{id}/applications.csv`
 
+Роль — `recruiter` — любую вакансию, `company` — только свою.
+
+### Успешный запрос
+
+```bash
+curl -i http://localhost:8080/api/vacancies/1/applications.csv \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `200`** с `Content-Type: text/csv; charset=utf-8`.
+
+```csv
 applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status
 1,1,Иван,Java,4,180000.00,proposed
+```
 
-Ошибки
-403 — чужая компания:
+### Ошибки
 
-curl.exe -i http://localhost:8080/api/vacancies/1/applications.csv -H "X-Role: company" -H "X-Company-Id: C2"
+#### 403 — чужая компания
 
-Ответ 403:
+```bash
+curl -i http://localhost:8080/api/vacancies/1/applications.csv \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C2"
+```
 
-{"error":"Вакансия принадлежит другой компании"}
+**Ответ `403`**
 
-404 — неизвестная вакансия:
+```json
+{
+  "error": "Вакансия принадлежит другой компании"
+}
+```
 
-curl.exe -i http://localhost:8080/api/vacancies/999/applications.csv -H "X-Role: recruiter"
+#### 404 — неизвестная вакансия
 
-Ответ 404:
+```bash
+curl -i http://localhost:8080/api/vacancies/999/applications.csv \
+  -H "X-Role: recruiter"
+```
 
-{"error":"Вакансия не найдена: 999"}
+**Ответ `404`**
+
+```json
+{
+  "error": "Вакансия не найдена: 999"
+}
+```

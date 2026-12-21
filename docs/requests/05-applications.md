@@ -1,166 +1,379 @@
-Кандидатуры
-POST /api/vacancies/{id}/applications — предложить кандидата
-Роль: recruiter. Вакансия open.
+# Кандидатуры
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/applications -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{"candidateId":1}"
+Используйте фактический `applicationId` из ответа на предложение. В примерах кандидатура `1` проходит до выхода на работу, а кандидатура `2` используется для отказа. Порядок проверок описан в [оглавлении](README.md#порядок-сквозной-проверки).
 
-Ответ 201:
+## `POST /api/vacancies/{id}/applications` — предложить кандидата
 
-{"applicationId":1,"vacancyId":1,"candidateId":1,"status":"proposed"}
+Роль — `recruiter`. Вакансия `open`.
 
-Ошибки
-409 — повторное предложение той же пары:
+### Успешный запрос
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/applications -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{"candidateId":1}"
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/applications \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"candidateId":1}'
+```
 
-Ответ 409:
+**Ответ `201`**
 
-{"error":"Кандидат уже предложен на эту вакансию"}
+```json
+{
+  "applicationId": 1,
+  "vacancyId": 1,
+  "candidateId": 1,
+  "status": "proposed"
+}
+```
 
-404 — неизвестный кандидат:
+### Ошибки
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/applications -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{"candidateId":999}"
+#### 409 — повторное предложение той же пары
 
-Ответ 404:
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/applications \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"candidateId":1}'
+```
 
-{"error":"Кандидат не найден: 999"}
+**Ответ `409`**
 
-400 — не указан candidateId:
+```json
+{
+  "error": "Кандидат уже предложен на эту вакансию"
+}
+```
 
-curl.exe -i -X POST http://localhost:8080/api/vacancies/1/applications -H "X-Role: recruiter" -H "Content-Type: application/json" -d "{}"
+#### 404 — неизвестный кандидат
 
-Ответ 400:
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/applications \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"candidateId":999}'
+```
 
-{"error":"Не указан candidateId"}
+**Ответ `404`**
 
-POST /api/applications/{id}/accept — принять предложение
-Роль: company-владелец.
+```json
+{
+  "error": "Кандидат не найден: 999"
+}
+```
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/applications/1/accept -H "X-Role: company" -H "X-Company-Id: C1"
+#### 400 — не указан candidateId
 
-Ответ 200:
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/applications \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
 
-{"applicationId":1,"status":"accepted"}
+**Ответ `400`**
 
-Ошибки
-409 — статус не proposed:
+```json
+{
+  "error": "Не указан candidateId"
+}
+```
 
-curl.exe -i -X POST http://localhost:8080/api/applications/1/accept -H "X-Role: company" -H "X-Company-Id: C1"
+## `POST /api/applications/{id}/accept` — принять предложение
 
-(если уже accepted)
+Роль — `company`-владелец.
 
-Ответ 409:
+### Успешный запрос
 
-{"error":"Недопустимый переход кандидатуры: accepted -> accepted"}
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/accept \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-403 — роль recruiter:
+**Ответ `200`**
 
-curl.exe -i -X POST http://localhost:8080/api/applications/1/accept -H "X-Role: recruiter"
+```json
+{
+  "applicationId": 1,
+  "status": "accepted"
+}
+```
 
-Ответ 403:
+### Ошибки
 
-{"error":"Действие доступно только роли company"}
+#### 409 — статус не proposed
 
-403 — чужая компания:
+Повторите запрос после успешного принятия.
 
-curl.exe -i -X POST http://localhost:8080/api/applications/1/accept -H "X-Role: company" -H "X-Company-Id: C2"
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/accept \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-Ответ 403:
+**Ответ `409`**
 
-{"error":"Действие доступно только компании-владельцу вакансии"}
+```json
+{
+  "error": "Недопустимый переход кандидатуры: accepted -> accepted"
+}
+```
 
-POST /api/applications/{id}/reject — отклонить
-Роль: company-владелец. Причина обязательна.
+#### 403 — роль recruiter
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/applications/2/reject -H "X-Role: company" -H "X-Company-Id: C1" -H "Content-Type: application/json" -d "{"reason":"Не подходит по опыту"}"
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/accept \
+  -H "X-Role: recruiter"
+```
 
-Ответ 200:
+**Ответ `403`**
 
-{"applicationId":2,"status":"rejected"}
+```json
+{
+  "error": "Действие доступно только роли company"
+}
+```
 
-Ошибки
-400 — пустая причина:
+#### 403 — чужая компания
 
-curl.exe -i -X POST http://localhost:8080/api/applications/2/reject -H "X-Role: company" -H "X-Company-Id: C1" -H "Content-Type: application/json" -d "{"reason":""}"
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/accept \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C2"
+```
 
-Ответ 400:
+**Ответ `403`**
 
-{"error":"Причина отказа: обязательное поле, не должно быть пустым"}
+```json
+{
+  "error": "Действие доступно только компании-владельцу вакансии"
+}
+```
 
-POST /api/applications/{id}/confirm-offer — подтвердить офер
-Роль: company-владелец. Только из accepted. Создаёт 4 пункта чек-листа.
+## `POST /api/applications/{id}/reject` — отклонить
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/applications/1/confirm-offer -H "X-Role: company" -H "X-Company-Id: C1"
+Сначала предложите кандидата `2` на вакансию `1`. Используйте полученный `applicationId` в запросах на отказ.
 
-Ответ 200:
+```bash
+curl -i -X POST http://localhost:8080/api/vacancies/1/applications \
+  -H "X-Role: recruiter" \
+  -H "Content-Type: application/json" \
+  -d '{"candidateId":2}'
+```
 
-{"applicationId":1,"status":"offer_confirmed"}
+Роль — `company`-владелец. Причина обязательна.
 
-Ошибки
-409 — статус не accepted:
+### Успешный запрос
 
-curl.exe -i -X POST http://localhost:8080/api/applications/1/confirm-offer -H "X-Role: company" -H "X-Company-Id: C1"
+```bash
+curl -i -X POST http://localhost:8080/api/applications/2/reject \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"Не подходит по опыту"}'
+```
 
-(если статус proposed)
+**Ответ `200`**
 
-Ответ 409:
+```json
+{
+  "applicationId": 2,
+  "status": "rejected"
+}
+```
 
-{"error":"Недопустимый переход кандидатуры: proposed -> offer_confirmed"}
+### Ошибки
 
-409 — повторный confirm-offer:
+#### 400 — пустая причина
 
-curl.exe -i -X POST http://localhost:8080/api/applications/1/confirm-offer -H "X-Role: company" -H "X-Company-Id: C1"
+Выполните до успешного отказа, пока кандидатура находится в статусе `proposed`.
 
-Ответ 409:
+```bash
+curl -i -X POST http://localhost:8080/api/applications/2/reject \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":""}'
+```
 
-{"error":"Недопустимый переход кандидатуры: offer_confirmed -> offer_confirmed"}
+**Ответ `400`**
 
-POST /api/applications/{id}/start — выход на работу
-Роль: recruiter. Только из offer_confirmed.
+```json
+{
+  "error": "Причина отказа: обязательное поле, не должно быть пустым"
+}
+```
 
-Успешный запрос
-curl.exe -i -X POST http://localhost:8080/api/applications/1/start -H "X-Role: recruiter"
+## `POST /api/applications/{id}/confirm-offer` — подтвердить офер
 
-Ответ 200:
+Роль — `company`-владелец. Только из `accepted`. Создаёт 4 пункта чек-листа.
 
-{"applicationId":1,"status":"started"}
+### Успешный запрос
 
-Ошибки
-409 — статус не offer_confirmed:
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/confirm-offer \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-curl.exe -i -X POST http://localhost:8080/api/applications/2/start -H "X-Role: recruiter"
+**Ответ `200`**
 
-(если статус proposed)
+```json
+{
+  "applicationId": 1,
+  "status": "offer_confirmed"
+}
+```
 
-Ответ 409:
+### Ошибки
 
-{"error":"Недопустимый переход кандидатуры: proposed -> started"}
+#### 409 — статус не accepted
 
-GET /api/applications/{id}/history — история
-Успешный запрос
-curl.exe -i http://localhost:8080/api/applications/1/history -H "X-Role: recruiter"
+Выполните, пока кандидатура имеет статус `proposed`.
 
-Ответ 200:
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/confirm-offer \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-[{"fromStatus":null,"toStatus":"proposed","changedByRole":"recruiter","reason":null,"changedAt":"2026-12-17T13:45:00.123456Z"},{"fromStatus":"proposed","toStatus":"accepted","changedByRole":"company","reason":null,"changedAt":"2026-12-17T13:45:01.123456Z"},{"fromStatus":"accepted","toStatus":"offer_confirmed","changedByRole":"company","reason":null,"changedAt":"2026-12-17T13:45:02.123456Z"},{"fromStatus":"offer_confirmed","toStatus":"started","changedByRole":"recruiter","reason":null,"changedAt":"2026-12-17T13:45:03.123456Z"}]
+**Ответ `409`**
 
-Ошибки
-403 — чужая компания:
+```json
+{
+  "error": "Недопустимый переход кандидатуры: proposed -> offer_confirmed"
+}
+```
 
-curl.exe -i http://localhost:8080/api/applications/1/history -H "X-Role: company" -H "X-Company-Id: C2"
+#### 409 — повторный confirm-offer
 
-Ответ 403:
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/confirm-offer \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C1"
+```
 
-{"error":"История доступна только по вакансиям вашей компании"}
+**Ответ `409`**
 
-404 — неизвестная кандидатура:
+```json
+{
+  "error": "Недопустимый переход кандидатуры: offer_confirmed -> offer_confirmed"
+}
+```
 
-curl.exe -i http://localhost:8080/api/applications/999/history -H "X-Role: recruiter"
+## `POST /api/applications/{id}/start` — выход на работу
 
-Ответ 404:
+Роль — `recruiter`. Только из `offer_confirmed`.
 
-{"error":"Кандидатура не найдена: 999"}
+### Успешный запрос
+
+```bash
+curl -i -X POST http://localhost:8080/api/applications/1/start \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `200`**
+
+```json
+{
+  "applicationId": 1,
+  "status": "started"
+}
+```
+
+### Ошибки
+
+#### 409 — статус не offer_confirmed
+
+Выполните, пока кандидатура имеет статус `proposed`.
+
+```bash
+curl -i -X POST http://localhost:8080/api/applications/2/start \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `409`**
+
+```json
+{
+  "error": "Недопустимый переход кандидатуры: proposed -> started"
+}
+```
+
+## `GET /api/applications/{id}/history` — история
+
+### Успешный запрос
+
+```bash
+curl -i http://localhost:8080/api/applications/1/history \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `200`**
+
+```json
+[
+  {
+    "fromStatus": null,
+    "toStatus": "proposed",
+    "changedByRole": "recruiter",
+    "reason": null,
+    "changedAt": "2026-12-17T13:45:00.123456Z"
+  },
+  {
+    "fromStatus": "proposed",
+    "toStatus": "accepted",
+    "changedByRole": "company",
+    "reason": null,
+    "changedAt": "2026-12-17T13:45:01.123456Z"
+  },
+  {
+    "fromStatus": "accepted",
+    "toStatus": "offer_confirmed",
+    "changedByRole": "company",
+    "reason": null,
+    "changedAt": "2026-12-17T13:45:02.123456Z"
+  },
+  {
+    "fromStatus": "offer_confirmed",
+    "toStatus": "started",
+    "changedByRole": "recruiter",
+    "reason": null,
+    "changedAt": "2026-12-17T13:45:03.123456Z"
+  }
+]
+```
+
+### Ошибки
+
+#### 403 — чужая компания
+
+```bash
+curl -i http://localhost:8080/api/applications/1/history \
+  -H "X-Role: company" \
+  -H "X-Company-Id: C2"
+```
+
+**Ответ `403`**
+
+```json
+{
+  "error": "История доступна только по вакансиям вашей компании"
+}
+```
+
+#### 404 — неизвестная кандидатура
+
+```bash
+curl -i http://localhost:8080/api/applications/999/history \
+  -H "X-Role: recruiter"
+```
+
+**Ответ `404`**
+
+```json
+{
+  "error": "Кандидатура не найдена: 999"
+}
+```
