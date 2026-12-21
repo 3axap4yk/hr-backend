@@ -1,6 +1,8 @@
-﻿# API сервиса hr-backend
+# API сервиса hr-backend
 
-Базовый адрес локально: `http://localhost:8080`. Формат тел запросов и ответов: JSON (`Content-Type: application/json`, кодировка UTF-8).
+Базовый адрес — `http://localhost:8080`. Запросы с JSON-телом используют `Content-Type: application/json`. Ответы возвращаются в JSON, выгрузка кандидатур — в CSV. Кодировка UTF-8.
+
+Для ручной проверки доступны [примеры HTTP-запросов и ответов](requests/README.md), [спецификация OpenAPI](swagger/openapi.json) и [инструкция запуска Swagger UI](../README.md#swagger-ui).
 
 ## Роли и заголовки
 
@@ -11,7 +13,7 @@
 | `X-Role` | `recruiter` или `company` | всегда (кроме `/health`) |
 | `X-Company-Id` | существующий id компании, например `C1` | всегда для роли `company` |
 
-Если `X-Role` отсутствует или некорректен, то 400. Если компания с таким id не существует, то 404.
+Отсутствующий или некорректный `X-Role` даёт `400`. Для роли `company` отсутствующий или пустой `X-Company-Id` также даёт `400`, а неизвестный ID компании — `404`.
 
 ## Единый формат ошибок
 
@@ -84,8 +86,17 @@
 ```
 Ответ 201: карточка кандидата с `candidateId`. Проверки: name и specialization не пусты; experienceYears целое >= 0; salaryExpectation > 0.
 
-### 4. Карточка кандидата
-`GET /api/candidates/{id}`. recruiter видит любого; company только кандидата, предложенного на одну из её вакансий, иначе 403. Ответ 200: карточка.
+### 4. Список кандидатов и карточка
+
+`GET /api/candidates`. Рекрутер получает массив карточек с кодом `200`. Для компании маршрут недоступен (`403`).
+
+```json
+[
+  { "candidateId": 1, "name": "Иван", "specialization": "Java", "experienceYears": 4, "salaryExpectation": 180000 }
+]
+```
+
+`GET /api/candidates/{id}`. Ответ `200` содержит одну карточку в том же формате. Рекрутер видит любого кандидата. Компания видит только кандидата, которого предложили на одну из её вакансий (`403` при отсутствии доступа). Неизвестный кандидат — `404`.
 
 ### 5. Подбор кандидатов
 `GET /api/vacancies/{id}/matches`. Роль: recruiter. Вакансия должна быть `open` (иначе 409). Сортировка: балл по убыванию, затем `candidateId` по возрастанию.
@@ -130,14 +141,14 @@
 Ответ 200 `{ "applicationId": 1, "status": "offer_confirmed" }`.
 
 ### 9. Чек-лист релокации
-`GET /api/applications/{id}/checklist`. Роль: recruiter.
+`GET /api/applications/{id}/checklist`. Роль — `recruiter`. Ответ `200` содержит массив пунктов.
 ```json
-[ { "itemId": 1, "itemName": "разрешение на работу", "completed": false },
-  { "itemId": 2, "itemName": "виза", "completed": false },
-  { "itemId": 3, "itemName": "жильё", "completed": false },
-  { "itemId": 4, "itemName": "первичное обустройство", "completed": false } ]
+[ { "itemId": 1, "applicationId": 1, "itemName": "разрешение на работу", "completed": false },
+  { "itemId": 2, "applicationId": 1, "itemName": "виза", "completed": false },
+  { "itemId": 3, "applicationId": 1, "itemName": "жильё", "completed": false },
+  { "itemId": 4, "applicationId": 1, "itemName": "первичное обустройство", "completed": false } ]
 ```
-`POST /api/applications/{id}/checklist/{itemId}/complete`. Роль: recruiter. Ответ 200 с пунктом, `completed: true`. Повтор не создаёт запись и тоже отвечает 200. Работает и после выхода на работу и закрытия вакансии. Если чек-листа ещё нет: 409.
+`POST /api/applications/{id}/checklist/{itemId}/complete`. Роль: recruiter. Ответ `200` содержит обновлённый пункт с теми же полями и `completed: true`. Повтор не создаёт запись и тоже отвечает 200. Работает и после выхода на работу и закрытия вакансии. Если чек-листа ещё нет: 409.
 
 ### 10. Выход на работу
 `POST /api/applications/{id}/start`. Роль: recruiter. Допустимо только из `offer_confirmed`, иначе 409. Ответ 200 `{ "applicationId": 1, "status": "started" }`.
@@ -164,7 +175,13 @@
 
 ### Дополнительно (после обязательной части)
 - `GET /api/vacancies/{id}/applications.csv` — выгрузка кандидатур и статусов в CSV.
-  Заголовки: `applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status`.
+  Ответ `200` возвращает файл `vacancy-{id}-applications.csv` с `Content-Type: text/csv; charset=utf-8` и `Content-Disposition: attachment`. Первая строка содержит названия столбцов, далее идёт одна строка на кандидатуру.
+
+  ```csv
+  applicationId,candidateId,candidateName,specialization,experienceYears,salaryExpectation,status
+  1,1,Иван,Java,4,180000.00,proposed
+  ```
+
   Роль: recruiter — любую вакансию; company — только свою (иначе 403). Неизвестная вакансия — 404.
 - `GET /api/analytics/proposals-by-vacancy` — количество предложений по каждой вакансии.
   Роль: recruiter — все вакансии, company — только свои. Ответ: массив
