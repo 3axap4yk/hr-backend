@@ -1,4 +1,4 @@
-﻿# HR Backend (Bridge360 Hackathon)
+# HR Backend (Bridge360 Hackathon)
 
 Бэкенд-сервис сопровождения найма: рекрутер ведёт кандидатов и предлагает их на вакансии, компания-клиент принимает решения. Сервис проводит кандидатуру по этапам от предложения до выхода на работу, ведёт историю решений, создаёт чек-лист релокации и закрывает вакансию.
 
@@ -55,6 +55,26 @@ docker compose up -d       # после -v база создаётся зано�
 ```
 
 Скрипты из `db/init/` выполняются только при создании пустой базы, поэтому после их изменения нужен `down -v`.
+
+
+## Схема БД
+
+**6 таблиц** (`db/init/V1__init.sql`): `companies`, `vacancies`, `candidates`, `applications`, `application_history`, `relocation_checklist_items`.
+
+Ключевые ограничения: `UNIQUE(vacancy_id, candidate_id)` на `applications` (защита от дубля пары), `UNIQUE(application_id, item_name)` на чек-листе (защита от дублей пунктов), `CHECK` на статусы вакансий и кандидатур, `CHECK` на обязательную причину при `rejected`. Связи: `vacancies → companies`, `applications → vacancies, candidates`, `application_history` и `relocation_checklist_items → applications` (каскадное удаление).
+
+## Транзакции и защита от гонок
+
+- **Атомарность:** `Transaction.run()` — `rollback` при любой ошибке. Подтверждение офера (статус + 4 пункта чек-листа + история) — одной транзакцией.
+- **Гонка `close ↔ propose/transition`:** `SELECT ... FOR UPDATE` на вакансии + условный `UPDATE ... WHERE status = ?` (0 строк → 409) + `UNIQUE(vacancy_id, candidate_id)` на БД.
+- **Ошибки БД → HTTP-коды** (`Transaction.translate`): `23505` → 409, `22001` → 400, остальное → 500.
+
+## Данные
+
+- Хранятся в Docker volume `pgdata` — переживают перезапуск приложения и контейнера.
+- Сиды `C1`, `C2`, `V1`, `V2`, `K1`, `K2`, `K3` грузятся автоматически из `db/init/V2__seed.sql`.
+- Сброс: `docker compose down -v && docker compose up -d`. Проверка сохранности: `bash scripts/e2e.sh` → `docker compose restart postgres` → `bash scripts/e2e.sh --after-restart`.
+
 
 ## Swagger UI
 
